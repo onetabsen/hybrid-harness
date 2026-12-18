@@ -247,7 +247,9 @@ class Private:
                 raise HarnessError("GIT_STORAGE", "The workspace location is not owned by Hybrid Harness.")
         except (OSError, RuntimeError) as exc:
             raise HarnessError("GIT_STORAGE", "Could not open private workspace storage.") from exc
-        return cls(root, Git(root, root / "repo.git"), source.object_format)
+        # Git runs in the verified private root. Git for Windows limits the UTF-8
+        # length of an explicit --git-dir even with core.longpaths enabled.
+        return cls(root, Git(root, Path("repo.git")), source.object_format)
 
     def import_commit(self, source: Source, commit: str) -> None:
         """Copy the pinned objects once. Private snapshots survive source ref changes."""

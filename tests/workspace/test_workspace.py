@@ -91,6 +91,20 @@ def test_isolated_writes_from_pinned_snapshot(repo: Path, tmp_path: Path) -> Non
     assert cleanup_worktrees(repo, storage=storage, retention_seconds=0) == []
 
 
+def test_private_git_directory_with_long_unicode_home(repo: Path, tmp_path: Path) -> None:
+    # Match the UTF-8 path length of a Windows runner with a Cyrillic HYBRID_HOME.
+    padding = max(1, (140 - len(os.fsencode(tmp_path))) // 2)
+    storage = tmp_path / ("Я" * padding)
+    base = head(repo)
+    proposal = apply_changes(
+        repo, base, [create("new.txt", "ok\n")], ["new.txt"],
+        attempt_id="long-home", storage=storage,
+    )
+    assert proposal["worktree"]["removed"]
+    assert read_snapshot(repo, proposal["commit"], ["new.txt"], storage=storage) == {"new.txt": "ok\n"}
+    assert head(repo) == base and not (repo / "new.txt").exists()
+
+
 @pytest.mark.parametrize("path", [
     "../escape", "/absolute", "nest/../escape", "C:/file", "//server/share", r"\\server\share",
     "dir/file:stream", "dir//file", "./file", "trailing. ", "nul.txt", "com¹.log",
