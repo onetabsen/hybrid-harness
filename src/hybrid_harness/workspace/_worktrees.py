@@ -12,7 +12,7 @@ from pathlib import Path
 
 from hybrid_harness.errors import HarnessError
 
-from ._git import Private, Source, _regular_file, lease
+from ._git import Git, Private, Source, _regular_file, lease
 from ._paths import is_directory, is_link
 
 _ATTEMPT_ID = re.compile(r"attempt-[a-z0-9_]{8}\Z")
@@ -29,6 +29,53 @@ class Worktree:
     def path(self) -> Path:
         # A unique basename also avoids races when Git names its own linked-worktree metadata.
         return self.directory / self.directory.name
+
+    def git(self, private: Private) -> Git:
+        # Windows CreateProcess cannot start Git in a working directory beyond MAX_PATH.
+        if os.name != "nt" or len(str(self.path).encode("utf-16-le", errors="surrogatepass")) // 2 < 260:
+            return Git(self.path)
+
+        pointer = self.path / ".git"
+        registry = private.root / "repo.git" / "worktrees"
+        try:
+            if not all(is_directory(path) for path in (self.directory, self.path, registry.parent, registry)):
+                raise ValueError
+            if not _regular_file(pointer) or pointer.stat().st_nlink != 1:
+                raise ValueError
+            value = pointer.read_text(encoding="utf-8")
+            if not value.startswith("gitdir: ") or not value.endswith("\n"):
+                raise ValueError
+            name = value.removeprefix("gitdir: ").removesuffix("\n")
+            metadata = Path(name)
+            if (
+                name.replace("\\", "/") != metadata.as_posix()
+                or metadata.parent.parts != registry.parts
+                or not re.fullmatch(re.escape(self.directory.name) + r"[0-9]*", metadata.name)
+                or not is_directory(metadata)
+                or metadata.resolve(strict=True).parts != metadata.parts
+            ):
+                raise ValueError
+            reference = metadata / "gitdir"
+            if (
+                not _regular_file(reference)
+                or reference.stat().st_nlink != 1
+                or reference.read_text(encoding="utf-8").removesuffix("\n").replace("\\", "/")
+                != pointer.as_posix()
+            ):
+                raise ValueError
+            index = metadata / "index"
+            try:
+                if (
+                    not _regular_file(index)
+                    or index.stat().st_nlink != 1
+                    or index.resolve(strict=True).parts != index.parts
+                ):
+                    raise ValueError
+            except FileNotFoundError:
+                pass
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise HarnessError("GIT_STORAGE", "The linked worktree index location is unsafe.") from exc
+        return Git(private.root, private.git.git_dir, index.relative_to(private.root))
 
     def evidence(self) -> dict[str, str | bool]:
         return {

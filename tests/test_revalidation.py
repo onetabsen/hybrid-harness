@@ -129,6 +129,38 @@ def test_retry_links_cancelled_task_without_upgrading_its_privileges(tmp_path):
     asyncio.run(perform())
 
 
+async def wait_for_load(engine, pid, rid, *, stall_seconds=45):
+    """A slow Git process is not starvation. Each project must keep accepting tasks."""
+    loop = asyncio.get_running_loop()
+    accepted = 0
+    counts = {}
+    try:
+        async with asyncio.timeout(stall_seconds) as deadline:
+            while True:
+                run = engine.store.run(pid, rid)
+                counts = run["counts"]
+                errors = [t["reason"] for t in run["tasks"] if t["status"] in {"blocked", "failed", "cancelled"}]
+                assert not errors, (pid, counts, errors)
+                if run["status"] == "accepted":
+                    assert counts == {"accepted": 30}
+                    return
+                if counts.get("accepted", 0) > accepted:
+                    accepted = counts["accepted"]
+                    deadline.reschedule(loop.time() + stall_seconds)
+                await asyncio.sleep(0.06)
+    except TimeoutError:
+        pytest.fail(f"{pid} made no progress for {stall_seconds}s: {counts}, {engine.metrics(pid, rid)}")
+
+
+def test_load_watchdog_detects_stall_even_with_active_workers(tmp_path):
+    engine = Dispatcher(tmp_path / "home", slots=5)
+    engine.store.register("a", str(tmp_path / "test"), "load")
+    rid = engine.submit("a", demo.plan("load"), "a" * 40, workers=5, scenario="load")["run_id"]
+    assert engine.store.claim(limit=5)
+    with pytest.raises(pytest.fail.Exception, match="a made no progress.*running"):
+        asyncio.run(wait_for_load(engine, "a", rid, stall_seconds=0.01))
+
+
 def test_two_load_proofs_do_not_starve_each_other_and_proof_survives_restart(tmp_path):
     engine = Dispatcher(tmp_path / "home", slots=5)
     pending = {}
@@ -140,13 +172,16 @@ def test_two_load_proofs_do_not_starve_each_other_and_proof_survives_restart(tmp
 
     async def perform():
         async with serve(engine):
-            await asyncio.gather(*(until(engine, p, rid, "accepted") for p, rid in pending.items()))
+            await asyncio.gather(*(wait_for_load(engine, p, rid) for p, rid in pending.items()))
 
     asyncio.run(perform())
     restored = Dispatcher(tmp_path / "home", slots=5)
     for project, rid in pending.items():
         assert restored.metadata(rid)["reached_ns"] > 0
-        assert restored.metrics(project, rid)["mock_peak"] == 5
+        metrics = restored.metrics(project, rid)
+        assert metrics["mock_peak"] == 5
+        assert metrics["mock_successful"] == metrics["mock_calls"] == 30
+        assert metrics["http_calls"] == 0
         events = restored.store.events(project, rid, 0, 500)["events"]
         assert [e["data"]["target"] for e in events if e["type"] == "barrier_reached"] == [5]
 
@@ -155,3 +190,72 @@ def test_broken_barrier_never_reports_success():
     with pytest.raises(HarnessError) as failure:
         asyncio.run(Workload(2, timeout=0.01).enter())
     assert failure.value.code == "BARRIER_BROKEN"
+
+
+def test_unreachable_barrier_releases_workers_for_another_project(tmp_path):
+    engine = Dispatcher(tmp_path / "home", slots=5)
+
+    def run(pid):
+        root = demo.create_repo(tmp_path / pid, "load")
+        engine.store.register(pid, str(root), "load")
+        return engine.submit(pid, demo.plan("load"), workspace.head(root), workers=5, scenario="load")
+
+    incomplete = run("incomplete")
+    for tid in list(incomplete["task_ids"].values())[4:]:
+        engine.store.cancel("incomplete", tid, "Deliberately leave only four of five participants")
+    healthy = run("healthy")
+
+    async def perform():
+        async with serve(engine):
+            await asyncio.gather(
+                wait_for_load(engine, "healthy", healthy["run_id"]),
+                until(engine, "incomplete", incomplete["run_id"], "blocked"),
+            )
+
+    asyncio.run(perform())
+    failed = engine.store.run("incomplete", incomplete["run_id"])
+    assert failed["counts"] == {"cancelled": 26, "blocked": 4}
+    assert {t["reason"] for t in failed["tasks"] if t["status"] == "blocked"} == {"BARRIER_BROKEN"}
+    assert engine.metadata(incomplete["run_id"])["reached_ns"] is None
+    assert engine.metrics("healthy", healthy["run_id"])["mock_peak"] == 5
+    assert engine.metadata(healthy["run_id"])["reached_ns"] > 0
+
+
+def test_stop_during_partial_barrier_requeues_only_unfinished_mock_calls(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    engine = Dispatcher(home, slots=5)
+    root = demo.create_repo(tmp_path / "a", "load")
+    engine.store.register("a", str(root), "load")
+    run = engine.submit("a", demo.plan("load"), workspace.head(root), workers=5, scenario="load")
+    rid = run["run_id"]
+    for tid in list(run["task_ids"].values())[5:]:
+        engine.store.cancel("a", tid, "Only the first five participants are needed")
+    original = engine.store.claim
+
+    def pause_fifth(**kwargs):
+        return None if len(engine._running) >= 4 else original(**kwargs)
+
+    monkeypatch.setattr(engine.store, "claim", pause_fifth)
+
+    async def interrupt():
+        async with serve(engine):
+            async with asyncio.timeout(20):
+                while engine.metrics("a", rid)["mock_active"] < 4:
+                    await asyncio.sleep(0.02)
+
+    asyncio.run(interrupt())
+    stopped = engine.store.run("a", rid)
+    assert stopped["counts"] == {"queued": 5, "cancelled": 25}
+    assert not any(t["network_retry"] for t in stopped["tasks"])
+    assert engine.metadata(rid)["reached_ns"] is None
+    assert engine.metrics("a", rid)["mock_active"] == 0
+    restarted = Dispatcher(home, slots=5)
+
+    async def finish():
+        async with serve(restarted):
+            result = await until(restarted, "a", rid, "partial")
+            assert result["counts"] == {"accepted": 5, "cancelled": 25}
+
+    asyncio.run(finish())
+    assert restarted.metadata(rid)["reached_ns"] > 0
+    assert restarted.metrics("a", rid)["mock_successful"] == 5

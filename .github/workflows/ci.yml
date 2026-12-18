@@ -42,7 +42,7 @@ jobs:
         run: |
           python -I -B -X utf8 check_bridge.py
           python -I -B -X utf8 tools/check_upgrade.py
-          python -I -B -X utf8 -m pytest -q
+          python -I -B -X utf8 -m pytest -q --durations=10
       - name: Build from source and verify the installed wheel offline
         run: |
           python -I -B tools/build_release.py

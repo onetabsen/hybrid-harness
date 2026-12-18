@@ -76,6 +76,7 @@ def _environment() -> dict[str, str]:
 class Git:
     directory: Path
     git_dir: Path | None = None
+    index_file: Path | None = None
 
     def run(
         self,
@@ -92,6 +93,8 @@ class Git:
         if self.git_dir is not None:
             cmd.extend(["--git-dir", str(self.git_dir)])
         env = _environment()
+        if self.index_file is not None:
+            env["GIT_INDEX_FILE"] = self.index_file.as_posix()
         if alternate is not None:
             env["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = json.dumps(alternate.as_posix(), ensure_ascii=False)
         try:

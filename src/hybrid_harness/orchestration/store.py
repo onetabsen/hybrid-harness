@@ -833,6 +833,18 @@ class Store:
             self._block_dependents(connection, self._task(connection, row["project_id"], row["task_id"]))
             return {"task_id": row["task_id"], "attempt_id": attempt_id, "status": status, "reason": reason}
 
+    def release_mock(self, attempt_id: str) -> None:
+        """Return a stopped, incomplete mock barrier to the queue without a network retry."""
+        with self.transaction() as connection:
+            row = self._active_attempt(connection, attempt_id, ("running",))
+            if row["provider"] != "mock" or row["sent_at"] is not None or row["response"] is not None:
+                raise HarnessError("INVALID_STATE", "Only an unsent mock attempt may be returned")
+            connection.execute(
+                """UPDATE attempts SET state='postponed', reason='dispatcher_stopped',
+                   lease_until=NULL, finished_at=? WHERE attempt_id=?""", (time.time(), attempt_id),
+            )
+            self._transition(connection, row, "queued", reason="dispatcher_stopped", kind="attempt_postponed")
+
     def postpone(
         self, attempt_id: str, reason: str, delay: float, *, settle: OutcomeCallback | None = None,
         shared_pause: bool = False,

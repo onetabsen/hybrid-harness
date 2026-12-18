@@ -53,26 +53,38 @@ def seal(response: Obj, base: str, context: dict[str, str]) -> Obj:
     }
 
 
-def materialize(root: Path, storage: Path, job: Obj, response: Obj, runtime: Any = None,
-                *, owner_profile: Obj | None = None) -> Obj:
+def prepare_patch(root: Path, storage: Path, job: Obj, response: Obj) -> Obj:
+    """Screen the response before touching Git. Return only an isolated proposal."""
     task = job["task"]
     result = response["result"]
     screen(task, result)
     base = response["base_commit"]
     if task["kind"] == "analysis":
-        proposal: Obj = {"commit": None, "diff": "", "base_commit": base, "files": {},
-                         "patch_sha256": digest(result), "worktree": None}
-    else:
-        proposal = dict(workspace.apply_changes(
-            root, base, result["changes"], task["write_paths"], attempt_id=job["attempt_id"], storage=storage,
-        ))
-    files = proposal.pop("files")
+        return {"commit": None, "diff": "", "base_commit": base, "files": {},
+                "patch_sha256": digest(result), "worktree": None}
+    return dict(workspace.apply_changes(
+        root, base, result["changes"], task["write_paths"], attempt_id=job["attempt_id"], storage=storage,
+    ))
+
+
+def validate_patch(job: Obj, response: Obj, proposal: Obj, runtime: Any = None,
+                   *, owner_profile: Obj | None = None) -> Obj:
+    """Run acceptance on the exact bytes from the proposal without holding Git capacity."""
+    task = job["task"]
+    files = proposal["files"]
     tests = check(task, files, runtime=runtime, owner_profile=owner_profile)
     return {
-        **proposal, **tests, "read_hashes": response["read_hashes"],
+        **{k: v for k, v in proposal.items() if k != "files"}, **tests, "read_hashes": response["read_hashes"],
         "write_hashes": {path: hashlib.sha256(body.encode()).hexdigest() for path, body in files.items()},
         "validation_sha256": digest({"profile": task["test_profile"], "checks": tests["checks"]}),
     }
+
+
+def materialize(root: Path, storage: Path, job: Obj, response: Obj, runtime: Any = None,
+                *, owner_profile: Obj | None = None) -> Obj:
+    """Synchronous path used by the local relay and its offline replay."""
+    proposal = prepare_patch(root, storage, job, response)
+    return validate_patch(job, response, proposal, runtime, owner_profile=owner_profile)
 
 
 def decision(task: Obj, proof: Obj) -> Obj:

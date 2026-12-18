@@ -1,0 +1,125 @@
+# Hybrid Harness @VERSION@ · автономный комплект для x64
+
+Распакуйте ZIP в новую пустую папку вне рабочих проектов. Все команды ниже запускаются из неё. Нужны локальные Git и CPython 3.12 или 3.13 с поддержкой venv и pip. Зависимости приложения и WASI включены для Windows x64 и Linux x86_64 с glibc. Codex нужен только для интеграции с ним. В комплекте нет ключей, базы пользователя, истории переписки и предустановленного разрешения на расходы.
+
+Сверьте SHA-256 ZIP с доверенным отчётом до запуска приложенных программ. Эталонный SHA-256 wheel для сверки с отчётом владельца — `@WHEEL_SHA256@`. Локальный манифест охватывает 20 файлов в `dist`. Список сторонних компонентов есть в `THIRD_PARTY.md`. Сохраняйте оригинальные файлы лицензий внутри wheel.
+
+При обновлении остановите прежний диспетчер и сохраните закрытую копию каталога данных и настроек. Установите новую версию в отдельное окружение. Смена `HYBRID_HOME` открывает другое хранилище и сама по себе не переносит очередь. Для отката сохраните прежний пакет вместе с его копией состояния.
+
+## Прогон без постоянной установки
+
+На Windows в PowerShell выполните две команды. В Linux используйте `python3` и откройте `dist/evidence/linux/demo-a-5/MONITOR.html`.
+
+```powershell
+python -I -B -X utf8 tools/verify_wheel.py --sandbox
+if ($LASTEXITCODE -eq 0) { Invoke-Item -LiteralPath .\dist\evidence\windows\demo-a-5\MONITOR.html }
+```
+
+Проверка создаст временную среду без обращения к реестру пакетов. Она проведёт магазин через ошибку скидки 6 → 5, проверит 30 задач с лимитами 30 и 5 и исправит небольшую функцию Python. После перезапуска сервиса останутся сводка, локальные патчи и автономные мониторы в `dist/evidence`. Повторный запуск перезапишет эти демонстрационные материалы. Без `--sandbox` выполняются только проверки данных и инфраструктуры. Все поставленные этим скриптом задачи используют имитатор.
+
+## Установка на Windows
+
+Откройте первый PowerShell в распакованном каталоге. При наличии предыдущей версии выберите новый путь для окружения и сохраните прежние данные.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$dist = (Resolve-Path .\dist).Path
+$wheel = Join-Path $dist 'hybrid_harness-@VERSION@-py3-none-any.whl'
+if ((Get-FileHash -LiteralPath $wheel -Algorithm SHA256).Hash -ne '@WHEEL_SHA256@') { throw 'Wrong wheel' }
+$verified = @{}
+foreach ($line in Get-Content -LiteralPath (Join-Path $dist 'SHA256SUMS')) {
+    if ($line -notmatch '^([a-f0-9]{64})  ((?:wheelhouse/)?[a-zA-Z0-9._+-]+\.(?:whl|tar\.gz))$') { throw 'Invalid manifest' }
+    $name = $Matches[2]
+    $expected = $Matches[1]
+    $file = Join-Path $dist $name
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) { throw $name }
+    $verified[$name] = $true
+}
+if (!$verified[(Split-Path -Leaf $wheel)]) { throw 'Wheel missing from manifest' }
+foreach ($item in Get-ChildItem -LiteralPath (Join-Path $dist 'wheelhouse') -Filter *.whl) {
+    if (!$verified['wheelhouse/' + $item.Name]) { throw $item.Name }
+}
+$envDir = Join-Path $env:LOCALAPPDATA 'HybridTools\@VERSION@'
+if (Test-Path -LiteralPath $envDir) { throw 'Choose a new venv directory' }
+python -m venv $envDir
+if ($LASTEXITCODE) { throw 'venv' }
+$py = Join-Path $envDir 'Scripts\python.exe'
+& $py -I -m pip install --no-index --only-binary=:all: --find-links "$dist\wheelhouse" -r .\requirements-sandbox.lock $wheel
+if ($LASTEXITCODE) { throw 'pip install' }
+& $py -I -m pip check
+if ($LASTEXITCODE) { throw 'pip check' }
+$ctl = Join-Path $envDir 'Scripts\hybridctl.exe'
+& $ctl doctor --prepare-sandbox
+& $ctl serve
+```
+
+Дождитесь готовности диспетчера. Во втором окне выполните следующий блок. Для повторного прогона зарегистрированных примеров пропустите обе команды `demo init`.
+
+```powershell
+$ctl = Join-Path $env:LOCALAPPDATA 'HybridTools\@VERSION@\Scripts\hybridctl.exe'
+$demo = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+& $ctl demo init --project demo-a --root (Join-Path $demo 'Demo A') --scenario shop
+& $ctl demo init --project demo-b --root (Join-Path $demo 'Тест Б') --scenario load
+$shop = & $ctl demo run --project demo-a --provider mock --workers 5 --wait --timeout 300 | ConvertFrom-Json
+$shop | Select-Object run_id, status, counts, mock_calls, mock_peak, http_calls
+& $ctl status --run $shop.run_id --json
+& $ctl cost --run $shop.run_id
+& $ctl report --run $shop.run_id
+& $ctl integrate --run $shop.run_id --dry-run
+$candidate = & $ctl integrate --run $shop.run_id --apply | ConvertFrom-Json
+$candidate | Select-Object path, patch_sha256, merged
+$view = & $ctl monitor --project demo-a | ConvertFrom-Json
+Invoke-Item -LiteralPath $view.path
+& $ctl codex install --project demo-a --dry-run
+& $ctl demo run --project demo-b --provider mock --workers 30 --wait --timeout 300
+& $ctl demo run --project demo-b --provider mock --workers 5 --wait --timeout 300
+& $ctl status --project demo-b --json
+```
+
+## Установка на Linux
+
+Первый терминал готовит окружение и запускает диспетчер.
+
+```sh
+set -eu
+( cd dist && sha256sum -c SHA256SUMS )
+envdir="$HOME/.local/share/hybrid-tools/@VERSION@"
+test ! -e "$envdir"
+python3 -m venv "$envdir"
+"$envdir/bin/python" -I -m pip install --no-index --only-binary=:all: \
+  --find-links dist/wheelhouse -r requirements-sandbox.lock dist/hybrid_harness-@VERSION@-py3-none-any.whl
+"$envdir/bin/python" -I -m pip check
+"$envdir/bin/hybridctl" doctor --prepare-sandbox
+"$envdir/bin/hybridctl" serve
+```
+
+Второй терминал управляет двумя отдельными проектами.
+
+```sh
+set -eu
+ctl="$HOME/.local/share/hybrid-tools/@VERSION@/bin/hybridctl"
+demo="$(mktemp -d)"
+"$ctl" demo init --project demo-a --root "$demo/Demo A" --scenario shop
+"$ctl" demo init --project demo-b --root "$demo/Тест Б" --scenario load
+"$ctl" demo run --project demo-a --provider mock --workers 5 --wait --timeout 300
+"$ctl" status --project demo-a --json
+"$ctl" cost --project demo-a
+"$ctl" monitor --project demo-a
+"$ctl" codex install --project demo-a --dry-run
+"$ctl" demo run --project demo-b --provider mock --workers 30 --wait --timeout 300
+"$ctl" demo run --project demo-b --provider mock --workers 5 --wait --timeout 300
+"$ctl" status --project demo-b --json
+```
+
+## Работа с новым проектом
+
+В PowerShell перейдите в корень выбранного Git-проекта с исходным коммитом. Оставьте первый терминал с диспетчером запущенным. Во втором сохраните переменную `$ctl` с путём к установленному приложению.
+
+```powershell
+& $ctl init --project next-project --root .
+& $ctl codex install --project next-project --dry-run
+```
+
+После просмотра изменений используйте `& $ctl codex install --project next-project --apply`. В новой сессии Codex проверьте `/mcp` и результат `capabilities` у `hybrid`. Для отключения выполните `& $ctl codex uninstall --project next-project --dry-run` и затем, после проверки, `& $ctl codex uninstall --project next-project --apply`. Команда `& $ctl stop` завершает диспетчер. Для Linux замените `& $ctl` на `"$ctl"`.
+
+Восстановление, политика передачи контекста и настройка бюджета описаны в `docs/operations.md` внутри исходного архива `dist/hybrid_harness-@VERSION@.tar.gz`. Там же находятся исходные тесты, README, инструкция по обновлению и полный перечень ограничений. Разрешение на LIVE в исходном мосте и полномочия установленного диспетчера независимы. Не выдавайте доступ программам с полномочиями владельца в недоверенных проектах.

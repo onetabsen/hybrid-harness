@@ -1,5 +1,6 @@
 """Build the wheel from a verified sdist and write local release checksums. No uploads."""
 
+import argparse
 import gzip
 import hashlib
 import io
@@ -12,13 +13,14 @@ import tarfile
 import tempfile
 import tomllib
 import zipfile
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
 PREFIX = f"hybrid_harness-{VERSION}"
-EPOCH = 1797552000
+EPOCH = 1797638400
 FORBIDDEN = {".venv", ".hybrid_local", ".env", ".git", "MONITOR.html", "live.toml", "auth.json",
              "private", "secrets", "__pycache__", "state.sqlite3", "build", "dist"}
 UNSAFE = re.compile(
@@ -91,6 +93,8 @@ def normalize(source, target):
                 raise SystemExit("Unexpected source entry")
             names.add(member.name.casefold())
             data = incoming.extractfile(member).read() if member.isfile() else b""
+            if member.isfile() and parts[-1].endswith(".lock"):
+                data = data.replace(b"\r\n", b"\n")
             inspect(member.name, data)
             if member.isfile() and parts[1] not in {
                 "docs", "tests", "tools", ".github", ".codex", "src", "templates", "examples", "schemas",
@@ -126,7 +130,82 @@ def checksums():
     print(text.splitlines()[1])
 
 
+def offline_members(artifacts):
+    """Package the reviewed cross-platform runtime only, never the entire dist directory."""
+    wheel = DIST / f"{PREFIX}-py3-none-any.whl"
+    sdist = DIST / f"{PREFIX}.tar.gz"
+    verified = {p: artifacts[p.name] for p in (wheel, sdist)}
+    pinned = (ROOT / "tools/wheelhouse-x64.sha256").read_text(encoding="ascii")
+    for row in pinned.splitlines():
+        match = re.fullmatch(r"([0-9a-f]{64})  wheelhouse/([a-zA-Z0-9._+-]+\.whl)", row)
+        if not match:
+            raise SystemExit("Invalid offline wheel pin")
+        dependency = DIST / "wheelhouse" / match[2]
+        if dependency.is_symlink() or dependency.resolve() != dependency or sha(dependency) != match[1]:
+            raise SystemExit(f"Unverified offline dependency: {dependency.name}")
+        if dependency in verified:
+            raise SystemExit("Duplicate offline wheel pin")
+        verified[dependency] = match[1]
+    if len(verified) != 20:
+        raise SystemExit("Expected 18 distinct pinned x64 dependency wheels")
+    manifest = "".join(f"{digest}  {p.relative_to(DIST).as_posix()}\n" for p, digest in verified.items())
+    if (DIST / "SHA256SUMS").read_bytes() != manifest.encode("ascii"):
+        raise SystemExit("Unexpected or changed files in the release manifest")
+    members = {p.relative_to(ROOT).as_posix(): p for p in verified}
+    for name in (
+        "THIRD_PARTY.md", "requirements.lock", "requirements-sandbox.lock",
+        "tools/check_upgrade.py", "tools/verify_wheel.py",
+    ):
+        path = ROOT / name
+        if path.resolve() != path or path.is_symlink():
+            raise SystemExit(f"Unexpected link in offline kit: {name}")
+        members[name] = path.read_bytes().replace(b"\r\n", b"\n")
+    template = (ROOT / "tools/README_OFFLINE_RU.md.in").read_text(encoding="utf-8")
+    members["README_OFFLINE_RU.md"] = template.replace("@VERSION@", VERSION).replace(
+        "@WHEEL_SHA256@", verified[wheel],
+    ).encode("utf-8")
+    members["dist/SHA256SUMS"] = manifest.encode("ascii")
+    return members, verified
+
+
+def build_offline(artifacts):
+    members, verified = offline_members(artifacts)
+    target = DIST / f"{PREFIX}-offline-x64.zip"
+    timestamp = datetime.fromtimestamp(EPOCH, UTC).timetuple()[:6]
+    with tempfile.TemporaryDirectory(dir=DIST, prefix="offline-") as directory:
+        staged = Path(directory) / target.name
+        with zipfile.ZipFile(staged, "w") as archive:
+            for name, member in sorted(members.items()):
+                entry = zipfile.ZipInfo(name, timestamp)
+                entry.create_system = 3
+                entry.external_attr = 0o100644 << 16
+                if isinstance(member, Path):
+                    with member.open("rb") as source, archive.open(entry, "w") as payload:
+                        shutil.copyfileobj(source, payload)
+                else:
+                    inspect("SHA256SUMS" if name == "dist/SHA256SUMS" else name, member)
+                    archive.writestr(entry, member, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+        with zipfile.ZipFile(staged) as archive:
+            if archive.testzip() is not None or sorted(archive.namelist()) != sorted(members):
+                raise SystemExit("Invalid offline ZIP")
+            for path, digest in verified.items():
+                with archive.open(path.relative_to(ROOT).as_posix()) as payload:
+                    if hashlib.file_digest(payload, "sha256").hexdigest() != digest:
+                        raise SystemExit("Payload changed during packaging")
+        checksum = f"{sha(staged)}  {target.name}\n"
+        staged.replace(target)
+        readme = members["README_OFFLINE_RU.md"]
+        for name, body in (("README_OFFLINE_RU.md", readme), (target.name + ".sha256", checksum.encode())):
+            path = Path(directory) / name
+            path.write_bytes(body)
+            path.replace(DIST / name)
+        print(checksum.strip())
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--offline-x64", action="store_true", help="bundle pinned Windows and Linux wheels")
+    options = parser.parse_args()
     if not __debug__:
         raise SystemExit("Run release verification without optimization")
     env = {**os.environ, "SOURCE_DATE_EPOCH": str(EPOCH), "PIP_NO_INDEX": "1", "PYTHONUTF8": "1"}
@@ -149,10 +228,13 @@ def main():
                         "--outdir", str(work)], cwd=work / "source" / PREFIX, env=env, check=True)
         wheel = work / f"{PREFIX}-py3-none-any.whl"
         wheel_count = verify_wheel(wheel)
+        artifacts = {p.name: sha(p) for p in (wheel, normalized)}
         for source in (wheel, normalized):
             shutil.copyfile(source, DIST / source.name)
         print(f"PASS: sdist members {count}, wheel members {wheel_count}")
     checksums()
+    if options.offline_x64:
+        build_offline(artifacts)
 
 
 if __name__ == "__main__":

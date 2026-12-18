@@ -132,8 +132,10 @@ def read_snapshot(
     source = Source.open(root)
     base_commit = validate_commit(base_commit, source.object_format)
     private = Private.open(source, storage, create=False) if storage is not None else None
-    git = private.git if private is not None and has_commit(private.git, base_commit) else source.git
-    if not has_commit(git, base_commit):
+    git = source.git
+    if private is not None and has_commit(private.git, base_commit):
+        git = private.git
+    elif not has_commit(git, base_commit):
         raise HarnessError("GIT_BASE_UNKNOWN", "The pinned base commit is unavailable in this project.")
     tree = Tree(git, base_commit)
     files: dict[str, str] = {}
@@ -265,7 +267,7 @@ def apply_changes(
     private.import_commit(source, base)
     prepared = _prepare_changes(Tree(private.git, base), changes, grants)
     with detached_worktree(private, base) as worktree:
-        git = Git(worktree.path)
+        git = worktree.git(private)
         for path, (_, data) in prepared.items():
             target = verify_write_target(worktree.path, path)
             with target.open("xb") as handle:
@@ -273,8 +275,10 @@ def apply_changes(
         entries = {}
         if prepared:
             paths = sorted(prepared)
+            prefix = worktree.path.relative_to(git.directory)
+            inputs = "".join((prefix / path).as_posix() + "\n" for path in paths)
             hashes = git.run("hash-object", "-w", "--no-filters", "--stdin-paths",
-                             data=("\n".join(paths) + "\n").encode("utf-8")).stdout
+                             data=inputs.encode("utf-8")).stdout
             for path, oid in zip(paths, hashes.decode("ascii").splitlines(), strict=True):
                 entries[path] = Entry(prepared[path][0], oid)
         commit = _commit(git, base, entries, f"Hybrid Harness attempt {attempt}\n")
@@ -355,7 +359,7 @@ def compose(
     if not current:
         return _candidate(git, base, base)
     with detached_worktree(private, base) as worktree:
-        snapshot = _commit(Git(worktree.path), base, current, "Hybrid Harness composed snapshot\n")
+        snapshot = _commit(worktree.git(private), base, current, "Hybrid Harness composed snapshot\n")
         candidate = _candidate(git, base, snapshot)
         private.keep("snapshots", snapshot)
     return candidate

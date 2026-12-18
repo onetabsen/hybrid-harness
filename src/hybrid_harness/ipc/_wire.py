@@ -6,6 +6,7 @@ import socket
 import struct
 import time
 from collections.abc import Callable
+from contextlib import suppress
 
 from ..contracts import MAX_WIRE, Obj, decode, encode, identifier
 from ..errors import HarnessError
@@ -40,8 +41,7 @@ def _read(sock: socket.socket, length: int, deadline: float) -> bytes:
     return bytes(output)
 
 
-def _receive(sock: socket.socket, limit: int, wait: float) -> bytes:
-    deadline = time.monotonic() + wait
+def _receive(sock: socket.socket, limit: int, deadline: float) -> bytes:
     length = _frame_length(_read(sock, _SIZE.size, deadline), limit)
     return _read(sock, length, deadline)
 
@@ -65,7 +65,7 @@ def _tag(key: bytes, purpose: bytes, context: bytes, payload: bytes = b"") -> by
 def client_auth(sock: socket.socket, project: str | None, key: bytes) -> bytes:
     hello = encode({"project": project, "nonce": secrets.token_hex(_NONCE_LENGTH)})
     _send(sock, hello)
-    challenge = _receive(sock, _NONCE_LENGTH + _TAG_LENGTH, HANDSHAKE_TIMEOUT)
+    challenge = _receive(sock, _NONCE_LENGTH + _TAG_LENGTH, time.monotonic() + HANDSHAKE_TIMEOUT)
     if len(challenge) != _NONCE_LENGTH + _TAG_LENGTH:
         raise _auth_error()
     nonce, tag = challenge[:_NONCE_LENGTH], challenge[_NONCE_LENGTH:]
@@ -100,9 +100,18 @@ def send_message(
 
 def receive_message(
     sock: socket.socket, key: bytes, context: bytes, purpose: bytes, wait: float = HANDSHAKE_TIMEOUT,
+    *, wait_for_close: bool = False,
 ) -> Obj:
-    raw = _receive(sock, _TAG_LENGTH + _PAYLOAD_LIMIT, wait)
-    return _decode_message(raw, key, context, purpose)
+    deadline = time.monotonic() + wait
+    raw = _receive(sock, _TAG_LENGTH + _PAYLOAD_LIMIT, deadline)
+    message = _decode_message(raw, key, context, purpose)
+    remaining = deadline - time.monotonic()
+    if wait_for_close and remaining > 0:
+        # A reset or timeout after authentication leaves the complete response usable.
+        with suppress(OSError):
+            sock.settimeout(remaining)
+            sock.recv(1)
+    return message
 
 
 def _decode_message(raw: bytes, key: bytes, context: bytes, purpose: bytes) -> Obj:

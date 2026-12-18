@@ -1,7 +1,7 @@
 import socket
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier, Event
+from threading import Barrier, Event, get_ident
 
 import pytest
 
@@ -113,19 +113,30 @@ def test_project_dispatch_limit_preserves_owner_access_and_drains_accepted_calls
     home = tmp_path / "home"
     ipc.register_project(home, "demo-a")
     entered, release = Barrier(3), Event()
+    sending = Event()
+    original_send = _wire.send_message
+
+    def send_message(sock, key, context, purpose, message, **kwargs):
+        if purpose == b"response" and message.get("result", {}).get("params", {}).get("timeout") == 4:
+            sending.set()
+            assert release.wait(5)
+        original_send(sock, key, context, purpose, message, **kwargs)
 
     def handler(project, method, params, *, owner):
         if method == "get_events":
             entered.wait(timeout=5)
-            assert release.wait(5)
+            if params["timeout"] == 5:
+                assert release.wait(5)
         if owner and method == "stop":
             server.stop()
         return _echo(project, method, params, owner=owner)
 
+    monkeypatch.setattr(_wire, "send_message", send_message)
     with serving(home, handler) as server, ThreadPoolExecutor(max_workers=2) as pool:
-        calls = [pool.submit(ipc.request, home, "demo-a", "get_events", {"timeout": 5}) for _ in range(2)]
+        calls = [pool.submit(ipc.request, home, "demo-a", "get_events", {"timeout": delay}) for delay in (4, 5)]
         try:
             entered.wait(timeout=5)
+            assert sending.wait(5)
             with pytest.raises(HarnessError) as busy:
                 ipc.request(home, "demo-a", "get_status", {})
             assert busy.value.code == "IPC_BUSY"
@@ -135,6 +146,73 @@ def test_project_dispatch_limit_preserves_owner_access_and_drains_accepted_calls
         finally:
             release.set()
         assert all(call.result(timeout=3)["method"] == "get_events" for call in calls)
+
+
+def test_sequential_owner_calls_complete_at_socket_close(tmp_path, serving, monkeypatch):
+    monkeypatch.setattr(ipc, "_PROJECT_CLIENTS", 1)
+    monkeypatch.setattr(ipc, "_OWNER_CLIENTS", 1)
+    invocations = []
+    client_waiting_for_eof, finish_first_close = Event(), Event()
+    client_thread = get_ident()
+    first_response_socket = None
+    original_send, original_recv, original_close = _wire.send_message, socket.socket.recv, socket.socket.close
+
+    def handler(project, method, params, *, owner):
+        invocations.append(method)
+        return _echo(project, method, params, owner=owner)
+
+    def send_message(sock, key, context, purpose, message, **kwargs):
+        nonlocal first_response_socket
+        if purpose == b"response" and message.get("result", {}).get("method") == "profile_add":
+            first_response_socket = sock
+        original_send(sock, key, context, purpose, message, **kwargs)
+
+    def recv(sock, length, *args):
+        if get_ident() == client_thread and length == 1:
+            client_waiting_for_eof.set()
+        return original_recv(sock, length, *args)
+
+    def close(sock):
+        if sock is first_response_socket:
+            # Keep the first worker at the response boundary while the next owner call arrives.
+            client_waiting_for_eof.wait(5)
+            original_close(sock)
+            finish_first_close.wait(5)
+        else:
+            original_close(sock)
+
+    monkeypatch.setattr(_wire, "send_message", send_message)
+    monkeypatch.setattr(socket.socket, "recv", recv)
+    monkeypatch.setattr(socket.socket, "close", close)
+    home = tmp_path / "home"
+    with serving(home, handler):
+        try:
+            assert ipc.request(home, None, "profile_add", {}, owner=True)["method"] == "profile_add"
+            assert ipc.request(home, None, "stop", {}, owner=True)["method"] == "stop"
+        finally:
+            client_waiting_for_eof.set()
+            finish_first_close.set()
+    assert invocations == ["profile_add", "stop"]
+
+
+@pytest.mark.parametrize("close_error", [ConnectionResetError, TimeoutError])
+def test_authenticated_reply_survives_eof_read_failure(tmp_path, serving, monkeypatch, close_error):
+    client_thread = get_ident()
+    close_reads = []
+    original_recv = socket.socket.recv
+
+    def recv(sock, length, *args):
+        if get_ident() == client_thread and length == 1:
+            close_reads.append(sock.gettimeout())
+            raise close_error
+        return original_recv(sock, length, *args)
+
+    monkeypatch.setattr(socket.socket, "recv", recv)
+    home = tmp_path / "home"
+    with serving(home, _echo):
+        assert ipc.request(home, None, "diagnostic", {}, owner=True)["method"] == "diagnostic"
+    assert len(close_reads) == 1
+    assert 0 < close_reads[0] <= _wire.RESPONSE_TIMEOUT
 
 
 def test_independent_connections_dispatch_concurrently(tmp_path, serving):

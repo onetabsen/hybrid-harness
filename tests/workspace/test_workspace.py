@@ -19,8 +19,11 @@ from hybrid_harness.workspace import (
     read_snapshot,
     validate_path,
 )
+from hybrid_harness.workspace._git import Git, Private, Source
+from hybrid_harness.workspace._worktrees import detached_worktree
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="Git is required")
+windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows process working directory limit")
 
 
 def git(root: Path, *args: str, data: bytes | None = None) -> bytes:
@@ -43,6 +46,12 @@ def update(path: str, before: str, content: str) -> dict[str, str]:
     return {"operation": "update", "path": path, "base_sha256": sha(before), "content": content}
 
 
+def long_storage(tmp_path: Path) -> Path:
+    # The private repo fits in MAX_PATH, but the nested linked worktree exceeds it.
+    width = len(str(tmp_path).encode("utf-16-le")) // 2
+    return tmp_path / ("Private area " + "x" * max(1, 135 - width))
+
+
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     root = tmp_path / "Проект A"
@@ -57,8 +66,9 @@ def repo(tmp_path: Path) -> Path:
     return root
 
 
-def test_isolated_writes_from_pinned_snapshot(repo: Path, tmp_path: Path) -> None:
-    storage = tmp_path / "Private area"
+@pytest.mark.parametrize("long_path", [False, pytest.param(True, marks=windows_only, id="long-path")])
+def test_isolated_writes_from_pinned_snapshot(repo: Path, tmp_path: Path, long_path: bool) -> None:
+    storage = long_storage(tmp_path) if long_path else tmp_path / "Private area"
     base = head(repo)
     (repo / "tracked.txt").write_bytes(b"staged\n")
     git(repo, "add", "tracked.txt")
@@ -103,6 +113,28 @@ def test_private_git_directory_with_long_unicode_home(repo: Path, tmp_path: Path
     assert proposal["worktree"]["removed"]
     assert read_snapshot(repo, proposal["commit"], ["new.txt"], storage=storage) == {"new.txt": "ok\n"}
     assert head(repo) == base and not (repo / "new.txt").exists()
+
+
+@windows_only
+def test_long_worktree_index_requires_the_exact_back_reference(repo: Path, tmp_path: Path) -> None:
+    source = Source.open(repo)
+    private = Private.open(source, long_storage(tmp_path), create=True)
+    assert private is not None
+    base = head(repo)
+    private.import_commit(source, base)
+
+    with detached_worktree(private, base) as worktree:
+        index = worktree.git(private).index_file
+        assert index is not None
+        reference = private.root / index.parent / "gitdir"
+        original = reference.read_bytes()
+        try:
+            for pointer in (worktree.path / ".GIT", repo / ".git"):
+                reference.write_bytes((pointer.as_posix() + "\n").encode("utf-8"))
+                with pytest.raises(HarnessError, match="linked worktree index location is unsafe"):
+                    worktree.git(private)
+        finally:
+            reference.write_bytes(original)
 
 
 @pytest.mark.parametrize("path", [
@@ -262,10 +294,14 @@ def test_composition_of_disjoint_and_dependent_proposals(repo: Path, tmp_path: P
     assert head(repo) == base
 
 
-@pytest.mark.parametrize("workers", [5, 30])
-def test_parallel_attempts_have_distinct_worktrees(repo: Path, tmp_path: Path, workers: int) -> None:
+@pytest.mark.parametrize(("workers", "long_path"), [
+    (5, False), (30, False), pytest.param(5, True, marks=windows_only, id="5-long-path"),
+])
+def test_parallel_attempts_have_distinct_worktrees(
+    repo: Path, tmp_path: Path, workers: int, long_path: bool,
+) -> None:
     base = head(repo)
-    storage = tmp_path / "state"
+    storage = long_storage(tmp_path) if long_path else tmp_path / "state"
     barrier = Barrier(workers, timeout=30)
 
     def apply(index: int) -> tuple[str, str]:
@@ -280,8 +316,10 @@ def test_parallel_attempts_have_distinct_worktrees(repo: Path, tmp_path: Path, w
         results = list(pool.map(apply, range(workers)))
     assert len({identity for _, identity in results}) == workers
     candidate = compose(repo, base, [commit for commit, _ in results], storage=storage)
-    assert len(read_snapshot(repo, candidate["commit"], [f"rules/item-{i}.txt" for i in range(workers)],
-                             storage=storage)) == workers
+    paths = [f"rules/item-{i}.txt" for i in range(workers)]
+    assert read_snapshot(repo, candidate["commit"], paths, storage=storage) == {
+        path: f"{i}\n" for i, path in enumerate(paths)
+    }
 
 
 def test_recovery_previews_orphan_and_never_touches_unknown_or_live_trees(repo: Path, tmp_path: Path) -> None:
@@ -341,6 +379,28 @@ def test_private_proposals_are_scoped_to_canonical_project(repo: Path, tmp_path:
         read_snapshot(second, proposal["commit"], ["new.txt"], storage=storage)
     with pytest.raises(HarnessError, match="unavailable in this project"):
         compose(second, base, [proposal["commit"]], storage=storage)
+
+
+def test_read_snapshot_checks_private_commit_once(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    storage = tmp_path / "state"
+    proposal = apply_changes(
+        repo, head(repo), [create("new.txt", "new\n")], ["new.txt"],
+        attempt_id="private-commit", storage=storage,
+    )
+    probes: list[tuple[Path | None, str]] = []
+    original_run = Git.run
+
+    def run(git: Git, *args: str, **kwargs):
+        if args[:2] == ("cat-file", "-t"):
+            probes.append((git.git_dir, args[2]))
+        return original_run(git, *args, **kwargs)
+
+    monkeypatch.setattr(Git, "run", run)
+    commit = proposal["commit"]
+    assert read_snapshot(repo, commit, ["new.txt"], storage=storage) == {"new.txt": "new\n"}
+    assert probes == [(Path("repo.git"), commit)]
 
 
 def test_empty_repository_has_no_snapshot(tmp_path: Path) -> None:

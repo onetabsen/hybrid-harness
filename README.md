@@ -1,4 +1,6 @@
-# Hybrid Harness 0.1.2
+# Hybrid Harness 0.1.3
+
+Для установки без сети скачайте [офлайн-комплект 0.1.3 для x64](https://github.com/onetabsen/hybrid-harness/releases/tag/v0.1.3) и сверьте SHA-256 с `SHA256SUMS` релиза. Распакуйте ZIP в новую папку и откройте `README_OFFLINE_RU.md`. Внутри есть зависимости для Windows x64 и Linux x86_64 с glibc. Перед обновлением сохраните [копию данных и прежний пакет](docs/release.md#миграция-и-возврат).
 
 Локальный диспетчер для Git-проектов и Codex. Задачи хранятся в SQLite. Исполнитель предлагает структурированные правки, диспетчер проверяет их в отдельном рабочем дереве Git и передаёт на ревью. Исправление проверяется заново. Итоговый `candidate.patch` можно изучить без изменения рабочей ветки. Сервис запускается в терминале обычного пользователя.
 
@@ -17,7 +19,7 @@
 ```powershell
 $ErrorActionPreference = 'Stop'
 $dist = (Resolve-Path .\dist).Path
-$wheel = Join-Path $dist 'hybrid_harness-0.1.2-py3-none-any.whl'
+$wheel = Join-Path $dist 'hybrid_harness-0.1.3-py3-none-any.whl'
 Get-FileHash -LiteralPath $wheel -Algorithm SHA256
 $verified = @{}
 foreach ($line in Get-Content -LiteralPath (Join-Path $dist 'SHA256SUMS')) {
@@ -32,7 +34,7 @@ if (!$verified[(Split-Path -Leaf $wheel)]) { throw 'Wheel missing from manifest'
 foreach ($item in Get-ChildItem -LiteralPath (Join-Path $dist 'wheelhouse') -Filter *.whl) {
     if (!$verified['wheelhouse/' + $item.Name]) { throw $item.Name }
 }
-$envDir = Join-Path $env:LOCALAPPDATA 'HybridTools\0.1.2'
+$envDir = Join-Path $env:LOCALAPPDATA 'HybridTools\0.1.3'
 if (Test-Path -LiteralPath $envDir) { throw 'Choose a new venv directory' }
 python -m venv $envDir
 if ($LASTEXITCODE) { throw 'venv' }
@@ -53,7 +55,7 @@ $ctl = Join-Path $envDir 'Scripts\hybridctl.exe'
 Дождитесь `status=ready` в первом терминале. Данные по умолчанию сохраняются в `%LOCALAPPDATA%\HybridHarness`. Если задаёте `HYBRID_HOME`, используйте один абсолютный путь в обоих терминалах, отдельно от каталогов репозиториев. Имена проектов в примере предназначены для первого запуска. При повторном запуске пропустите `demo init` уже зарегистрированных проектов или укажите новые ID.
 
 ```powershell
-$ctl = Join-Path $env:LOCALAPPDATA 'HybridTools\0.1.2\Scripts\hybridctl.exe'
+$ctl = Join-Path $env:LOCALAPPDATA 'HybridTools\0.1.3\Scripts\hybridctl.exe'
 $demo = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 & $ctl demo init --project demo-a --root (Join-Path $demo 'Demo A') --scenario shop
 & $ctl demo init --project demo-b --root (Join-Path $demo 'Тест Б') --scenario load
@@ -89,11 +91,11 @@ Invoke-Item -LiteralPath $view.path
 ```sh
 set -eu
 ( cd dist && sha256sum -c SHA256SUMS )
-envdir="$HOME/.local/share/hybrid-tools/0.1.2"
+envdir="$HOME/.local/share/hybrid-tools/0.1.3"
 test ! -e "$envdir"
 python3 -m venv "$envdir"
 "$envdir/bin/python" -I -m pip install --no-index --only-binary=:all: \
-  --find-links dist/wheelhouse -r requirements-sandbox.lock dist/hybrid_harness-0.1.2-py3-none-any.whl
+  --find-links dist/wheelhouse -r requirements-sandbox.lock dist/hybrid_harness-0.1.3-py3-none-any.whl
 "$envdir/bin/python" -I -m pip check
 "$envdir/bin/hybridctl" doctor --prepare-sandbox
 "$envdir/bin/hybridctl" serve
@@ -103,7 +105,7 @@ python3 -m venv "$envdir"
 
 ```sh
 set -eu
-ctl="$HOME/.local/share/hybrid-tools/0.1.2/bin/hybridctl"
+ctl="$HOME/.local/share/hybrid-tools/0.1.3/bin/hybridctl"
 demo="$(mktemp -d)"
 "$ctl" demo init --project demo-a --root "$demo/Demo A" --scenario shop
 "$ctl" demo init --project demo-b --root "$demo/Тест Б" --scenario load

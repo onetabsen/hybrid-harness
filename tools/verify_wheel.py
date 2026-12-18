@@ -17,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
+BACKGROUND_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def sha(path):
@@ -53,7 +54,8 @@ def check(temp: Path, wheel: Path, target: Path, sandbox: bool) -> dict:
                GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_TERMINAL_PROMPT="0")
 
     def run(*cmd, timeout=360, success=True, cwd=temp):
-        proc = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
+        proc = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                              timeout=timeout, creationflags=BACKGROUND_FLAGS)
         if bool(proc.returncode == 0) != success:
             print(proc.stderr.decode("utf-8", "replace")[-500:], file=sys.stderr)
             raise RuntimeError(f"Unexpected exit from {Path(cmd[0]).name} {cmd[1]}")
@@ -84,7 +86,8 @@ def check(temp: Path, wheel: Path, target: Path, sandbox: bool) -> dict:
 
     def start():
         process = subprocess.Popen([ctl, "serve"], cwd=temp, env=env, stdout=subprocess.PIPE,
-                                   stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                   stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   creationflags=BACKGROUND_FLAGS)
         lines = queue.Queue()
         threading.Thread(target=lambda: lines.put(process.stdout.readline()), daemon=True).start()
         try:

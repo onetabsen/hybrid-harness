@@ -23,6 +23,9 @@ from .validation.isolation import IsolatedBoundary
 
 log = logging.getLogger(__name__)
 
+type Snapshot = tuple[str, dict[str, str]]
+type ReadKey = tuple[str, str, Path, str, tuple[str, ...]]
+
 
 class Workload:
     """A barrier inside the mock executor; never use the number of leases as an HTTP peak."""
@@ -34,15 +37,21 @@ class Workload:
         self.ready = asyncio.Event()
         self.broken = False
 
-    async def enter(self) -> None:
-        self.entered += 1
-        if self.entered >= self.target:
-            self.ready.set()
-        try:
-            await asyncio.wait_for(self.ready.wait(), self.timeout)
-        except TimeoutError:
+    def abort(self) -> None:
+        if not self.ready.is_set():
             self.broken = True
             self.ready.set()
+
+    async def enter(self, confirm: Callable[[], bool] | None = None) -> None:
+        self.entered += 1
+        try:
+            if self.entered >= self.target and not self.ready.is_set() and (confirm is None or confirm()):
+                self.ready.set()
+            await asyncio.wait_for(self.ready.wait(), self.timeout)
+        except TimeoutError:
+            self.abort()
+        finally:
+            self.entered -= 1
         if self.broken:
             raise HarnessError("BARRIER_BROKEN", "Mock barrier did not reach its declared concurrency")
 
@@ -78,6 +87,7 @@ class Dispatcher:
         self._checkpoint = checkpoint or (lambda stage, job: None)
         self._stopping = False
         self._running: dict[str, asyncio.Task] = {}
+        self._reads: dict[ReadKey, asyncio.Task[Snapshot]] = {}
         self._loop: asyncio.AbstractEventLoop | None = None
         self._in_provider: set[str] = set()
         self._cancel_events: dict[str, threading.Event] = {}
@@ -132,28 +142,108 @@ class Dispatcher:
         row = con.execute("SELECT resume_at FROM outbound_pause WHERE singleton=1").fetchone()
         return max(0.0, row[0] - time.time()) if row else 0.0
 
-    @staticmethod
-    def _eligible(con, task) -> bool:
-        # Two simultaneous load proofs needing more than the total worker limit
-        # must not each take half the slots and wait forever for the other half.
-        if task["status"] == "validating":
-            return True
-        if task["provider"] == "live":
-            return not Dispatcher.cooldown(con)
-        if task["provider"] != "mock":
-            return True
-        waiting = con.execute(
-            """SELECT 1 FROM demo_runs d LEFT JOIN barrier_proofs b USING(run_id)
-               WHERE d.run_id=? AND d.target>1 AND b.run_id IS NULL""", (task["run_id"],),
-        ).fetchone()
-        if not waiting:
-            return True
-        return not con.execute(
-            """SELECT 1 FROM demo_runs d JOIN tasks t USING(run_id)
+    def _can_reach(self, con, rid: str, target: int) -> bool:
+        """Only unsent tasks and active generators can participate in a load proof."""
+        if target > self.slots:
+            return False
+        now = time.time()
+        count = con.execute(
+            """SELECT count(*) FROM tasks t LEFT JOIN attempts a ON a.attempt_id=t.current_attempt_id
+               WHERE t.run_id=? AND (
+                   (t.status IN ('queued', 'revision_requested') AND coalesce(t.retry_not_before, 0)<=?)
+                   OR (t.status='running' AND a.state='running' AND a.lease_until>?)
+               )""", (rid, now, now),
+        ).fetchone()[0]
+        return count >= target
+
+    def _reservation(self, con) -> tuple[str | None, bool]:
+        # At most 30 active leases. Only one not-yet-proven group can reserve
+        # capacity. All existing leases drain normally, even those validating.
+        active = con.execute(
+            """SELECT t.run_id, d.target, t.status='running' AND a.state='running' AS generating
+               FROM attempts a JOIN tasks t ON t.current_attempt_id=a.attempt_id
                LEFT JOIN barrier_proofs b USING(run_id)
-               WHERE d.target>1 AND b.run_id IS NULL AND d.run_id<>? AND t.status='running' LIMIT 1""",
-            (task["run_id"],),
-        ).fetchone()
+               LEFT JOIN demo_runs d ON d.run_id=t.run_id AND b.run_id IS NULL
+               WHERE a.lease_until>? AND a.state IN ('running','validating')
+               ORDER BY a.created_at, a.attempt_id""", (time.time(),),
+        ).fetchall()
+        groups = {r["run_id"]: r["target"] for r in active if r["generating"] and (r["target"] or 0) > 1}
+        for rid, target in groups.items():
+            if self._can_reach(con, rid, target):
+                participants = sum(r["run_id"] == rid and r["generating"] for r in active)
+                return rid, len(active) - participants >= self.slots - target
+        return None, False
+
+    def _claim_filter(self):
+        """One short-lived predicate per atomic Store.claim, never shared across transactions."""
+        reservation = None
+        pending: dict[str, bool] = {}
+        cooldown = None
+
+        def eligible(con, task) -> bool:
+            nonlocal reservation, cooldown
+            validating = task["status"] == "validating"
+            if not validating and task["provider"] == "live":
+                if cooldown is None:
+                    cooldown = self.cooldown(con)
+                if cooldown:
+                    return False
+            if reservation is None:
+                reservation = self._reservation(con)
+            rid, full = reservation
+            if rid is None or (not validating and task["run_id"] == rid):
+                return True
+            if full:
+                return False
+            if validating or task["provider"] != "mock":
+                return True
+            # Spare capacity may serve ordinary tasks, but a second barrier
+            # cannot hold slots that the first group still needs to assemble.
+            other = task["run_id"]
+            if other not in pending:
+                pending[other] = bool(con.execute(
+                    """SELECT 1 FROM demo_runs d LEFT JOIN barrier_proofs b USING(run_id)
+                       WHERE d.run_id=? AND d.target>1 AND b.run_id IS NULL""", (other,),
+                ).fetchone())
+            return not pending[other]
+
+        return eligible
+
+    def _eligible(self, con, task) -> bool:
+        """Evaluate one candidate outside the scheduler's multi-candidate claim."""
+        return self._claim_filter()(con, task)
+
+    def _check_barriers(self) -> None:
+        if not self._barriers:
+            return
+        if self._stopping:
+            for barrier in self._barriers.values():
+                barrier.abort()
+            return
+        # Cancellations can remove queued participants without waking any worker.
+        with self.store._session() as con:
+            for rid, barrier in self._barriers.items():
+                if not barrier.ready.is_set() and not self._can_reach(con, rid, barrier.target):
+                    barrier.abort()
+
+    def _confirm_load(self, project: str, rid: str, target: int) -> bool:
+        # Cancellation is durable before the corresponding coroutine is woken.
+        # Count only current, unexpired attempts inside the mock executor.
+        with self.store.transaction() as con:
+            active = con.execute(
+                """SELECT count(*) FROM invocations i JOIN attempts a USING(attempt_id)
+                   JOIN tasks t ON t.current_attempt_id=a.attempt_id
+                   WHERE i.run_id=? AND i.kind='mock' AND i.exited IS NULL
+                     AND a.lease_until>? AND a.state='running' AND t.status='running'""",
+                (rid, time.time()),
+            ).fetchone()[0]
+            if active < target:
+                return False
+            saved = con.execute("INSERT OR IGNORE INTO barrier_proofs VALUES (?,?,?)",
+                                (rid, target, time.time_ns()))
+            if saved.rowcount:
+                self.store._event(con, project, "barrier_reached", {"target": target}, run_id=rid)
+            return True
 
     def storage(self, project_id: str) -> Path:
         # Project ID is not a filesystem name. Workspace keys are derived from canonical roots.
@@ -228,18 +318,15 @@ class Dispatcher:
         async def mock_enter():
             entered()
             if target > 1:
-                barrier = self._barriers.setdefault(job["run_id"], Workload(target))
+                if self._stopping:
+                    raise HarnessError("BARRIER_BROKEN", "Dispatcher stopped before load proof")
+                rid = job["run_id"]
+                barrier = self._barriers.setdefault(rid, Workload(target))
                 try:
-                    await barrier.enter()
-                    if self._barriers.get(job["run_id"]) is barrier:
-                        with self.store.transaction() as con:
-                            con.execute("INSERT OR IGNORE INTO barrier_proofs VALUES (?,?,?)",
-                                        (job["run_id"], target, time.time_ns()))
-                            self.store._event(con, job["project_id"], "barrier_reached", {"target": target},
-                                              run_id=job["run_id"])
+                    await barrier.enter(lambda: self._confirm_load(job["project_id"], rid, target))
                 finally:
-                    if barrier.ready.is_set() and self._barriers.get(job["run_id"]) is barrier:
-                        self._barriers.pop(job["run_id"])
+                    if (barrier.ready.is_set() or not barrier.entered) and self._barriers.get(rid) is barrier:
+                        self._barriers.pop(rid)
             await asyncio.sleep(0.025)
 
         ok = False
@@ -326,19 +413,42 @@ class Dispatcher:
                 if exc.code != "DATABASE_BUSY":
                     raise
 
+    async def _read_inputs(self, root: Path, job: Obj) -> Snapshot:
+        """Only concurrent readers of the same pinned inputs may share one Git read."""
+        def read_inputs() -> Snapshot:
+            with self.git_capacity:
+                return pipeline.inputs(root, self.storage(job["project_id"]), job)
+
+        async def read() -> Snapshot:
+            async with self._git:
+                return await asyncio.to_thread(read_inputs)
+
+        paths = tuple(job["task"]["read_paths"])
+        if job["dependencies"] or not paths:
+            return await read()
+        key: ReadKey = (job["project_id"], job["run_id"], root, job["base_commit"], paths)
+        pending = self._reads.get(key)
+        if pending is None or pending.done():
+            pending = asyncio.create_task(read())
+            self._reads[key] = pending
+
+            def finished(task: asyncio.Task[Snapshot]) -> None:
+                if self._reads.get(key) is task:
+                    del self._reads[key]
+                if not task.cancelled():
+                    # The last waiter may have been cancelled before a failed read completed.
+                    task.exception()
+
+            pending.add_done_callback(finished)
+        base, context = await asyncio.shield(pending)
+        return base, context.copy()
+
     async def _generate(self, root: Path, job: Obj) -> Obj:
         aid = job["attempt_id"]
         project = job["project_id"]
         task = job["task"]
-        storage = self.storage(project)
         profiles.load(self.home, project, task)
-
-        def read_inputs():
-            with self.git_capacity:
-                return pipeline.inputs(root, storage, job)
-
-        async with self._git:
-            base, context = await asyncio.to_thread(read_inputs)
+        base, context = await self._read_inputs(root, job)
         feedback = job["revision_feedback"] or ""
         previous = None
         local_feedback = False
@@ -498,16 +608,23 @@ class Dispatcher:
         with contextlib.suppress(RuntimeError):
             loop.call_soon_threadsafe(signal)
 
-    def _materialize(self, root: Path, job: Obj, response: Obj, cancelled: threading.Event) -> Obj:
-        with self.git_capacity, self.test_capacity:
+    def _prepare_patch(self, root: Path, job: Obj, response: Obj, cancelled: threading.Event) -> Obj:
+        with self.git_capacity:
+            if cancelled.is_set():
+                raise HarnessError("STALE_ATTEMPT", "The operation was cancelled")
+            if job["stage"] == "validate":
+                profiles.load(self.home, job["project_id"], job["task"])
+            return pipeline.prepare_patch(root, self.storage(job["project_id"]), job, response)
+
+    def _validate_patch(self, job: Obj, response: Obj, proposal: Obj, cancelled: threading.Event) -> Obj:
+        with self.test_capacity:
             if cancelled.is_set():
                 raise HarnessError("STALE_ATTEMPT", "The operation was cancelled")
             runtime = self.runtime
             if isinstance(runtime, IsolatedBoundary):
                 runtime = partial(runtime, cancelled=cancelled)
             private = profiles.load(self.home, job["project_id"], job["task"])
-            return pipeline.materialize(root, self.storage(job["project_id"]), job, response, runtime,
-                                        owner_profile=private)
+            return pipeline.validate_patch(job, response, proposal, runtime, owner_profile=private)
 
     async def _execute(self, job: Obj) -> None:
         project, aid = job["project_id"], job["attempt_id"]
@@ -517,11 +634,14 @@ class Dispatcher:
             root = Path(self.store.project(project)["root"])
             self._checkpoint("claimed", job)
             response = job["response"] if job["stage"] == "validate" else await self._generate(root, job)
-            async with self._git, self._checks:
+            async with self._git:
+                self.store.heartbeat(aid)
+                proposal = await asyncio.to_thread(self._prepare_patch, root, job, response, cancelled)
+            async with self._checks:
                 self.store.heartbeat(aid)
                 self._testing[aid] = (project, job["run_id"])
                 try:
-                    proof = await asyncio.to_thread(self._materialize, root, job, response, cancelled)
+                    proof = await asyncio.to_thread(self._validate_patch, job, response, proposal, cancelled)
                 finally:
                     self._testing.pop(aid, None)
             self._checkpoint("materialized", job)
@@ -534,7 +654,9 @@ class Dispatcher:
         except ProviderError as exc:
             self._provider_failure(job, exc)
         except HarnessError as exc:
-            if exc.code not in ("STALE_ATTEMPT", "STALE_REVIEW"):
+            if exc.code == "BARRIER_BROKEN" and self._stopping and job["provider"] == "mock":
+                self.store.release_mock(aid)
+            elif exc.code not in ("STALE_ATTEMPT", "STALE_REVIEW"):
                 self._interrupt(aid, exc.code)
         except Exception as exc:
             # Never include external content, tokens, paths or stack traces in events.
@@ -563,15 +685,16 @@ class Dispatcher:
                         except HarnessError as exc:
                             if exc.code != "STALE_ATTEMPT":
                                 log.error("Worker stopped: %s", exc.code)
-                if self._stopping:
-                    await asyncio.sleep(0.05)
-                    continue
                 try:
+                    self._check_barriers()
+                    if self._stopping:
+                        await asyncio.sleep(0.05)
+                        continue
                     if time.monotonic() >= tick:
                         self.recover()
                         tick = time.monotonic() + 10
                     while len(self._running) < self.slots and not self._stopping:
-                        job = self.store.claim(limit=self.slots, eligible=self._eligible)
+                        job = self.store.claim(limit=self.slots, eligible=self._claim_filter())
                         if job is None:
                             break
                         self._running[job["attempt_id"]] = asyncio.create_task(self._execute(job))

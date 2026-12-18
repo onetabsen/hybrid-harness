@@ -11,6 +11,7 @@ recursive-include schemas *.json
 recursive-include templates *.toml *.md
 recursive-include examples *.json
 recursive-include tools *.py
+include tools/README_OFFLINE_RU.md.in tools/wheelhouse-x64.sha256
 recursive-include tests *.py
 recursive-include docs *.md
 global-exclude *.py[cod] *.sqlite* *.log *.db *.key *.pem *.dpapi

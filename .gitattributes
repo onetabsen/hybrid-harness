@@ -7,3 +7,5 @@
 *.lock text eol=lf
 *.yml text eol=lf
 *.cmd text eol=crlf
+*.in text eol=lf
+*.sha256 text eol=lf

@@ -105,25 +105,28 @@ class Server:
         return self._owner_key if project is None else _state.key_for(self._directory, project)
 
     def _serve_client(self, client: _accept.Request, slots: threading.BoundedSemaphore) -> None:
+        sock = client.sock
         try:
-            with client.sock as sock:
-                try:
-                    data = {"result": self._dispatch(client.project, client.body)}
-                except HarnessError as exc:
-                    data = {"error": exc.as_dict()}
-                except Exception:
-                    data = {"error": {"code": "INTERNAL_ERROR", "message": "Dispatcher operation failed"}}
-                try:
-                    _wire.send_message(sock, client.key, client.context, b"response", data)
-                except HarnessError:
-                    _wire.send_message(sock, client.key, client.context, b"response", {
-                        "error": {"code": "INVALID_RESPONSE", "message": "Invalid or oversized dispatcher result"},
-                    })
+            try:
+                data = {"result": self._dispatch(client.project, client.body)}
+            except HarnessError as exc:
+                data = {"error": exc.as_dict()}
+            except Exception:
+                data = {"error": {"code": "INTERNAL_ERROR", "message": "Dispatcher operation failed"}}
+            try:
+                _wire.send_message(sock, client.key, client.context, b"response", data)
+            except HarnessError:
+                _wire.send_message(sock, client.key, client.context, b"response", {
+                    "error": {"code": "INVALID_RESPONSE", "message": "Invalid or oversized dispatcher result"},
+                })
         except (OSError, HarnessError):
             # Closed or stalled clients receive no further diagnostics.
             pass
         finally:
+            # The client uses EOF to observe that its dispatch slot is available again.
             slots.release()
+            with suppress(OSError):
+                sock.close()
 
     def _dispatch(self, project: str | None, call: Obj) -> Obj:
         owner = project is None
@@ -157,6 +160,7 @@ def request(home: Path, project_id: str | None, method: str, params: Obj, *, own
         message["project"] = project
 
     dispatched = False
+    reply = None
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.settimeout(_wire.HANDSHAKE_TIMEOUT)
@@ -164,11 +168,14 @@ def request(home: Path, project_id: str | None, method: str, params: Obj, *, own
             context = _wire.client_auth(sock, scope, key)
             dispatched = True
             _wire.send_message(sock, key, context, b"request", message)
-            reply = _wire.receive_message(sock, key, context, b"response", _wire.RESPONSE_TIMEOUT)
+            reply = _wire.receive_message(
+                sock, key, context, b"response", _wire.RESPONSE_TIMEOUT, wait_for_close=True,
+            )
     except OSError:
-        if dispatched:
-            raise HarnessError("REQUEST_INTERRUPTED", "Connection closed before the dispatcher replied") from None
-        raise _state.unavailable() from None
+        if reply is None:
+            if dispatched:
+                raise HarnessError("REQUEST_INTERRUPTED", "Connection closed before the dispatcher replied") from None
+            raise _state.unavailable() from None
 
     if set(reply) == {"result"} and isinstance(reply["result"], dict):
         return reply["result"]
