@@ -42,7 +42,8 @@ jobs:
         run: |
           python -I -B -X utf8 check_bridge.py
           python -I -B -X utf8 tools/check_upgrade.py
-          python -I -B -X utf8 -m pytest -q
+          # Keep Git's nested worktree paths short on Windows, including Unicode test names.
+          python -I -B -X utf8 -m pytest -q --basetemp="${{ runner.temp }}/hh-pytest"
       - name: Build from source and verify the installed wheel offline
         run: |
           python -I -B tools/build_release.py
