@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "idempotency_key": "demo-a-discount-v1",
+  "task_key": "discount",
+  "kind": "edit",
+  "goal": "Создай правило скидки в 5 процентов для тестового магазина.",
+  "depends_on": [],
+  "read_paths": ["spec/discount.md"],
+  "write_paths": ["rules/discount.json"],
+  "acceptance": ["Файл содержит ровно одно поле percent с целым значением 5."],
+  "test_profile": "discount-data",
+  "max_output_tokens": 1500,
+  "risk": "low"
+}

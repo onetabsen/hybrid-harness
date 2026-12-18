@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "idempotency_key": "example-shop-v1",
+  "tasks": [
+    {
+      "schema_version": 1,
+      "task_key": "discount",
+      "idempotency_key": "4a7b7903c2f7d1032aadfdaa26506b52b9f055f0",
+      "kind": "edit",
+      "goal": "Запиши правило магазина с целочисленным полем из спецификации {\"percent\":5}",
+      "depends_on": [],
+      "read_paths": [
+        "spec/discount.md"
+      ],
+      "write_paths": [
+        "rules/discount.json"
+      ],
+      "acceptance": [
+        "Запиши правило магазина с целочисленным полем из спецификации {\"percent\":5}"
+      ],
+      "test_profile": "discount-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "shipping",
+      "idempotency_key": "45ab3acbc694238b6a10270ba09dd0457c657d9b",
+      "kind": "edit",
+      "goal": "Запиши правило магазина с целочисленным полем из спецификации {\"free_over\":100}",
+      "depends_on": [],
+      "read_paths": [
+        "spec/shipping.md"
+      ],
+      "write_paths": [
+        "rules/shipping.json"
+      ],
+      "acceptance": [
+        "Запиши правило магазина с целочисленным полем из спецификации {\"free_over\":100}"
+      ],
+      "test_profile": "shipping-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "returns",
+      "idempotency_key": "81afbf3909b29ed971566bd2bb1ea13fe5dee607",
+      "kind": "edit",
+      "goal": "Запиши правило магазина с целочисленным полем из спецификации {\"days\":14}",
+      "depends_on": [],
+      "read_paths": [
+        "spec/returns.md"
+      ],
+      "write_paths": [
+        "rules/returns.json"
+      ],
+      "acceptance": [
+        "Запиши правило магазина с целочисленным полем из спецификации {\"days\":14}"
+      ],
+      "test_profile": "returns-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "rewards",
+      "idempotency_key": "5a98ae934e4030fe3865e6c3a35ee950daf8e769",
+      "kind": "edit",
+      "goal": "Запиши правило магазина с целочисленным полем из спецификации {\"points\":3}",
+      "depends_on": [],
+      "read_paths": [
+        "spec/rewards.md"
+      ],
+      "write_paths": [
+        "rules/rewards.json"
+      ],
+      "acceptance": [
+        "Запиши правило магазина с целочисленным полем из спецификации {\"points\":3}"
+      ],
+      "test_profile": "rewards-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "stock",
+      "idempotency_key": "7c127d712b03feca7de49ee25b990de870e53232",
+      "kind": "edit",
+      "goal": "Запиши правило магазина с целочисленным полем из спецификации {\"low_at\":8}",
+      "depends_on": [],
+      "read_paths": [
+        "spec/stock.md"
+      ],
+      "write_paths": [
+        "rules/stock.json"
+      ],
+      "acceptance": [
+        "Запиши правило магазина с целочисленным полем из спецификации {\"low_at\":8}"
+      ],
+      "test_profile": "stock-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "summary",
+      "idempotency_key": "a80b9a1f2a64caeb2f39c3d382b65d63767f20f6",
+      "kind": "edit",
+      "goal": "Собери принятые правила по именам, не меняя значений.",
+      "depends_on": [
+        "discount",
+        "shipping",
+        "returns",
+        "rewards",
+        "stock"
+      ],
+      "read_paths": [
+        "rules/discount.json",
+        "rules/shipping.json",
+        "rules/returns.json",
+        "rules/rewards.json",
+        "rules/stock.json"
+      ],
+      "write_paths": [
+        "rules/summary.json"
+      ],
+      "acceptance": [
+        "Собери принятые правила по именам, не меняя значений."
+      ],
+      "test_profile": "summary-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    }
+  ]
+}

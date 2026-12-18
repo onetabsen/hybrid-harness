@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "goal": "Создай правило скидки в 5 процентов для тестового магазина.",
+  "acceptance": [
+    "Файл содержит ровно одно поле percent с целым значением 5."
+  ],
+  "risk": "low",
+  "read_paths": [
+    "spec/discount.md"
+  ],
+  "write_paths": [
+    "rules/discount.json"
+  ],
+  "idempotency_key": "demo-planning-v1",
+  "test_profiles": [
+    "discount-data"
+  ]
+}

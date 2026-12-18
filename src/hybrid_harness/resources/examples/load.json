@@ -1,0 +1,606 @@
+{
+  "schema_version": 1,
+  "idempotency_key": "example-load-v1",
+  "tasks": [
+    {
+      "schema_version": 1,
+      "task_key": "slot-01",
+      "idempotency_key": "cc5e6541dd2a649b7ce5f91f7776390be3b1bb05",
+      "kind": "edit",
+      "goal": "Write slot 1 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-01.json"
+      ],
+      "acceptance": [
+        "Write slot 1 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-02",
+      "idempotency_key": "bcfc0df0915cf91f8ecc574bc30916384ba5a785",
+      "kind": "edit",
+      "goal": "Write slot 2 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-02.json"
+      ],
+      "acceptance": [
+        "Write slot 2 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-03",
+      "idempotency_key": "7574d78a30625a2d36fe6a99bc6d005207b23336",
+      "kind": "edit",
+      "goal": "Write slot 3 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-03.json"
+      ],
+      "acceptance": [
+        "Write slot 3 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-04",
+      "idempotency_key": "6c3841043426089ff2246baa9abcb33f21545e63",
+      "kind": "edit",
+      "goal": "Write slot 4 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-04.json"
+      ],
+      "acceptance": [
+        "Write slot 4 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-05",
+      "idempotency_key": "1ae8091bf8f793c1771b02390d3c695d46cdafd9",
+      "kind": "edit",
+      "goal": "Write slot 5 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-05.json"
+      ],
+      "acceptance": [
+        "Write slot 5 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-06",
+      "idempotency_key": "db87bfd3c725d6bb32ff951b0465235e978c93bf",
+      "kind": "edit",
+      "goal": "Write slot 6 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-06.json"
+      ],
+      "acceptance": [
+        "Write slot 6 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-07",
+      "idempotency_key": "332a64078673515c53d61eb5249ff79836fbbb20",
+      "kind": "edit",
+      "goal": "Write slot 7 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-07.json"
+      ],
+      "acceptance": [
+        "Write slot 7 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-08",
+      "idempotency_key": "67b7c4744260d011dc1527e1b8f149134154dd86",
+      "kind": "edit",
+      "goal": "Write slot 8 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-08.json"
+      ],
+      "acceptance": [
+        "Write slot 8 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-09",
+      "idempotency_key": "345b37592a8f9d4118ba14bb5aa9f585c9de8631",
+      "kind": "edit",
+      "goal": "Write slot 9 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-09.json"
+      ],
+      "acceptance": [
+        "Write slot 9 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-10",
+      "idempotency_key": "451e6b181b80a5a7728cecf681e7948e8732e7c0",
+      "kind": "edit",
+      "goal": "Write slot 10 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-10.json"
+      ],
+      "acceptance": [
+        "Write slot 10 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-11",
+      "idempotency_key": "82de08903a42bffc98ae898c7837634f41f0d7e4",
+      "kind": "edit",
+      "goal": "Write slot 11 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-11.json"
+      ],
+      "acceptance": [
+        "Write slot 11 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-12",
+      "idempotency_key": "b4d5cc3b6ba86a6161e452dd286a6a472d1c7526",
+      "kind": "edit",
+      "goal": "Write slot 12 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-12.json"
+      ],
+      "acceptance": [
+        "Write slot 12 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-13",
+      "idempotency_key": "2c81af9b7f737af4c45c372e0a5df76d96a685e3",
+      "kind": "edit",
+      "goal": "Write slot 13 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-13.json"
+      ],
+      "acceptance": [
+        "Write slot 13 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-14",
+      "idempotency_key": "97703716329bc07634df18067f0c5e84cdfc6582",
+      "kind": "edit",
+      "goal": "Write slot 14 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-14.json"
+      ],
+      "acceptance": [
+        "Write slot 14 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-15",
+      "idempotency_key": "ca40fbeb525c0b5333dcf44af7fd46d4ebb3ebca",
+      "kind": "edit",
+      "goal": "Write slot 15 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-15.json"
+      ],
+      "acceptance": [
+        "Write slot 15 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-16",
+      "idempotency_key": "73d44e63b7f24c00e69ced760bdb8ea757a1bc7c",
+      "kind": "edit",
+      "goal": "Write slot 16 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-16.json"
+      ],
+      "acceptance": [
+        "Write slot 16 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-17",
+      "idempotency_key": "2a73ebc70f15efdd83ea0edb6c86aef7940887c5",
+      "kind": "edit",
+      "goal": "Write slot 17 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-17.json"
+      ],
+      "acceptance": [
+        "Write slot 17 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-18",
+      "idempotency_key": "a91468bbe78d70490e9dc3f13c0a62213abbe5e0",
+      "kind": "edit",
+      "goal": "Write slot 18 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-18.json"
+      ],
+      "acceptance": [
+        "Write slot 18 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-19",
+      "idempotency_key": "eb881443b8a2700e955d5c8d35522afcc64aabba",
+      "kind": "edit",
+      "goal": "Write slot 19 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-19.json"
+      ],
+      "acceptance": [
+        "Write slot 19 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-20",
+      "idempotency_key": "5a9af50273636d114768c1f622e04391045ba7f8",
+      "kind": "edit",
+      "goal": "Write slot 20 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-20.json"
+      ],
+      "acceptance": [
+        "Write slot 20 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-21",
+      "idempotency_key": "bfb25309e10e14cfd41050feb39d20819cb23aff",
+      "kind": "edit",
+      "goal": "Write slot 21 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-21.json"
+      ],
+      "acceptance": [
+        "Write slot 21 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-22",
+      "idempotency_key": "48232386df1935b7687592b1a21b223735aed280",
+      "kind": "edit",
+      "goal": "Write slot 22 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-22.json"
+      ],
+      "acceptance": [
+        "Write slot 22 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-23",
+      "idempotency_key": "87b9af936cf223e6fb1ac52218c9a61b629e1ded",
+      "kind": "edit",
+      "goal": "Write slot 23 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-23.json"
+      ],
+      "acceptance": [
+        "Write slot 23 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-24",
+      "idempotency_key": "35fd92f2dbda43fcfeaaaaee0f5fd9eb834c362d",
+      "kind": "edit",
+      "goal": "Write slot 24 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-24.json"
+      ],
+      "acceptance": [
+        "Write slot 24 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-25",
+      "idempotency_key": "ddc7b17578f65bdd5db7e15f94aff50defb15b89",
+      "kind": "edit",
+      "goal": "Write slot 25 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-25.json"
+      ],
+      "acceptance": [
+        "Write slot 25 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-26",
+      "idempotency_key": "7900bbc495f856d1bbe855933b771d60789eeda4",
+      "kind": "edit",
+      "goal": "Write slot 26 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-26.json"
+      ],
+      "acceptance": [
+        "Write slot 26 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-27",
+      "idempotency_key": "e7a774398b2d7225a4043911e92e41bbac884aad",
+      "kind": "edit",
+      "goal": "Write slot 27 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-27.json"
+      ],
+      "acceptance": [
+        "Write slot 27 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-28",
+      "idempotency_key": "13dbe531132b8bdbc8f6b41dbea26274b6056249",
+      "kind": "edit",
+      "goal": "Write slot 28 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-28.json"
+      ],
+      "acceptance": [
+        "Write slot 28 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-29",
+      "idempotency_key": "42f66fc3e7390a0e972657dfba259292e5cd1069",
+      "kind": "edit",
+      "goal": "Write slot 29 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-29.json"
+      ],
+      "acceptance": [
+        "Write slot 29 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    },
+    {
+      "schema_version": 1,
+      "task_key": "slot-30",
+      "idempotency_key": "5930de415debb81aae30a65327a840cae6014192",
+      "kind": "edit",
+      "goal": "Write slot 30 as a single integer field.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/batch.md"
+      ],
+      "write_paths": [
+        "out/slot-30.json"
+      ],
+      "acceptance": [
+        "Write slot 30 as a single integer field."
+      ],
+      "test_profile": "slot-data",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    }
+  ]
+}

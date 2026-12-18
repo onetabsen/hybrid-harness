@@ -1,0 +1,33 @@
+# Disabled example. Replace the expired timestamp, empty grants and unconfirmed rates.
+# Store the reviewed file as live.toml directly in the private HYBRID_HOME.
+[approval]
+project_id = "demo-a"
+base_commit = ""
+expires = "2000-01-01T00:00:00+03:00"
+inputs = []
+allowed_paths = ["spec/discount.md"]
+allow_revisions = false
+
+[provider]
+model = "deepseek-flash"
+workers = 5
+max_bytes = 32768
+prompt_overhead_tokens = 0
+
+[tariff]
+model = "deepseek-flash"
+currency = "CNY"
+version = ""
+source = ""
+effective_date = ""
+price_hit = ""
+price_miss = ""
+price_output = ""
+
+[limits]
+currency = "CNY"
+daily_micros = 100000000
+run_micros = 1000000
+task_micros = 100000
+max_attempts = 3
+max_network_retries = 2

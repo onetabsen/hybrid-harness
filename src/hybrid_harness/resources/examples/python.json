@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "idempotency_key": "example-python-v1",
+  "tasks": [
+    {
+      "schema_version": 1,
+      "task_key": "boundary",
+      "idempotency_key": "b0e20eafea510e59ea26a0b23ebdfcd6bd5190fe",
+      "kind": "edit",
+      "goal": "Implement in_range using the inclusive interval in the specification.",
+      "depends_on": [],
+      "read_paths": [
+        "spec/range.md",
+        "limits.py"
+      ],
+      "write_paths": [
+        "limits.py"
+      ],
+      "acceptance": [
+        "Implement in_range using the inclusive interval in the specification."
+      ],
+      "test_profile": "python-boundary",
+      "max_output_tokens": 1500,
+      "risk": "low"
+    }
+  ]
+}

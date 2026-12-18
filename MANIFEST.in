@@ -1,0 +1,20 @@
+include README.md pyproject.toml AGENTS.md BRIDGE_RU.md HYBRID_HARNESS_PROMPT.md
+include CHANGELOG.md SECURITY.md THIRD_PARTY.md .gitignore .gitattributes .env.example
+include requirements.lock requirements-sandbox.lock requirements-dev.lock
+include bridge.py relay_provider.py monitor.tpl check_bridge.py win_key.py DEMO.html
+include CHECK.cmd START_CODEX_RU.txt START_DEEPSEEK.cmd START_MOCK.cmd STOP_BRIDGE.cmd
+include .codex/config.toml
+recursive-include .codex/agents *.toml
+include .github/workflows/ci.yml
+recursive-include src/hybrid_harness *.py *.typed *.json *.md *.toml *.tpl
+recursive-include schemas *.json
+recursive-include templates *.toml *.md
+recursive-include examples *.json
+recursive-include tools *.py
+recursive-include tests *.py
+recursive-include docs *.md
+global-exclude *.py[cod] *.sqlite* *.log *.db *.key *.pem *.dpapi
+prune .hybrid_local
+prune .venv
+prune dist
+prune build

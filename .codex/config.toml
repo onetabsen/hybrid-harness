@@ -1,0 +1,16 @@
+# Проект hybrid-harness. Главную модель и режим ∞ выбирает пользователь в Codex.
+# Этот потолок относится к одновременно открытым потокам субагентов в одной сессии.
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 6
+default_subagent_model = "gpt-6.2-sol"
+default_subagent_reasoning_effort = "high"
+
+# Относительный путь рассчитан на открытие корня hybrid-harness.
+# Для Windows в PATH нужен работающий Python 3.10+ под именем python.
+[mcp_servers.hybrid_relay]
+command = "python"
+args = ["-I", "-B", "-X", "utf8", "bridge.py", "mcp"]
+required = false
+startup_timeout_sec = 15
+tool_timeout_sec = 45
