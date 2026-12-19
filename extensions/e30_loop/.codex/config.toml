@@ -1,0 +1,15 @@
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 7
+default_subagent_model = "gpt-6.2-sol"
+default_subagent_reasoning_effort = "medium"
+
+[mcp_servers.cadence_loop]
+command = "python"
+args = ["-I", "-S", "-B", "-X", "utf8", "e30_mcp.py"]
+enabled = true
+required = false
+startup_timeout_sec = 20
+tool_timeout_sec = 30

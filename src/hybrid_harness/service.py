@@ -71,7 +71,7 @@ class Service:
                     if task["provider"] == "live" and task["waiting_reason"] == "worker_slot":
                         task["waiting_reason"] = "provider_cooldown"
         runs = result["runs"]
-        default = {"workers": 5, "provider": "live" if self.engine.live_project == pid else "mock"}
+        default = {"workers": self.engine.slots, "provider": "live" if self.engine.live_project == pid else "mock"}
         latest = runs[-1] if runs else default
         if state is not None:
             result["tasks"] = [t for t in result["tasks"] if t["status"] == state]
@@ -205,8 +205,10 @@ class Service:
         if op in ("submit_task", "submit_batch"):
             reports.reject_sensitive(args)
             provider = "live" if self.engine.live_project == pid else "mock"
+            # Honor the advertised dispatcher limit. Path locks, dependency checks,
+            # provider capacity and budget reservations still apply independently.
             return self.engine.submit(pid, args, workspace.head(Path(project["root"])),
-                                      provider=provider, workers=min(5, self.engine.slots))
+                                      provider=provider, workers=self.engine.slots)
         if op in ("get_status", "list_workers"):
             status = self.status(pid, args.get("run_id"), args.get("state"))
             if op == "list_workers":
