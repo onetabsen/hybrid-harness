@@ -1,0 +1,165 @@
+{
+  "S01": {
+    "name": "cad_s01",
+    "model": "gpt-6.2-sol",
+    "title": "Импорт и монтаж",
+    "goal": "Импорт и сохранение 72 сочетаний BOM. Незавершённая S01.",
+    "workers": [
+      "E01",
+      "E02",
+      "E03",
+      "E04",
+      "E05"
+    ],
+    "files": [
+      "src/reliability/discovery/adapters.py",
+      "src/reliability/discovery/model.py",
+      "src/reliability/ingest/pst.py"
+    ],
+    "second_review": [
+      "E27",
+      "E28",
+      "E29",
+      "E30"
+    ]
+  },
+  "S02": {
+    "name": "cad_s02",
+    "model": "gpt-6.2-astra",
+    "title": "Управление и режимы",
+    "goal": "Контроль EN, GPIO, GATE, SIGNAL и активных уровней.",
+    "workers": [
+      "E06",
+      "E07",
+      "E08",
+      "E09"
+    ],
+    "files": [
+      "src/reliability/discovery/control.py",
+      "src/reliability/discovery/modes.py"
+    ],
+    "second_review": [
+      "E01",
+      "E02",
+      "E03",
+      "E04",
+      "E05"
+    ]
+  },
+  "S03": {
+    "name": "cad_s03",
+    "model": "gpt-6.2-astra",
+    "title": "Питание и резерв",
+    "goal": "Питание, режимы, возврат, независимость и незавершённая S03.",
+    "workers": [
+      "E10",
+      "E11",
+      "E12",
+      "E13",
+      "E14"
+    ],
+    "files": [
+      "src/reliability/discovery/analysis.py",
+      "src/reliability/discovery/loops.py"
+    ],
+    "second_review": [
+      "E06",
+      "E07",
+      "E08",
+      "E09"
+    ]
+  },
+  "S04": {
+    "name": "cad_s04",
+    "model": "gpt-6.2-sol",
+    "title": "Классификация и FMECA",
+    "goal": "Роли, требования и FMECA.",
+    "workers": [
+      "E15",
+      "E16",
+      "E17",
+      "E18"
+    ],
+    "files": [
+      "lab/rules/fmeca.py",
+      "src/reliability/discovery/model.py",
+      "src/reliability/discovery/roles.py"
+    ],
+    "second_review": [
+      "E10",
+      "E11",
+      "E12",
+      "E13",
+      "E14"
+    ]
+  },
+  "S05": {
+    "name": "cad_s05",
+    "model": "gpt-6.2-sol",
+    "title": "LLM и MCP",
+    "goal": "Достоверность объяснений и совместимость MCP.",
+    "workers": [
+      "E19",
+      "E20",
+      "E21",
+      "E22"
+    ],
+    "files": [
+      "pilot/mcp_trace.py",
+      "src/reliability/discovery/bridge.py",
+      "src/reliability/mcp/__init__.py"
+    ],
+    "second_review": [
+      "E15",
+      "E16",
+      "E17",
+      "E18"
+    ]
+  },
+  "S06": {
+    "name": "cad_s06",
+    "model": "gpt-6.2-sol",
+    "title": "Доказательства и эталоны",
+    "goal": "Происхождение данных, ревизии, P03.",
+    "workers": [
+      "E23",
+      "E24",
+      "E25",
+      "E26"
+    ],
+    "files": [
+      "src/reliability/discovery/analysis.py",
+      "src/reliability/discovery/changes.py",
+      "src/reliability/discovery/pipeline.py"
+    ],
+    "second_review": [
+      "E19",
+      "E20",
+      "E21",
+      "E22"
+    ]
+  },
+  "S07": {
+    "name": "cad_s07",
+    "model": "gpt-6.2-sol",
+    "title": "Отчёт и независимая приёмка",
+    "goal": "Схемы, читаемость, нагрузка, незавершённая S07.",
+    "workers": [
+      "E27",
+      "E28",
+      "E29",
+      "E30"
+    ],
+    "files": [
+      "lab/diagrams.py",
+      "lab/public_pst_audit.py",
+      "lab/stress.py"
+    ],
+    "second_review": [
+      "E23",
+      "E24",
+      "E25",
+      "E26"
+    ]
+  }
+}

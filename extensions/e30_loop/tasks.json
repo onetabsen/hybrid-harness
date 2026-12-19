@@ -1,0 +1,242 @@
+{
+  "E01": {
+    "lead": "S01",
+    "target": "src/reliability/ingest/pst.py",
+    "companion": "src/reliability/discovery/adapters.py",
+    "goal": "Отличай NC от реальных имён сетей. Проверь неоднозначные UTF-8 и CP1251 и повреждённый текст.",
+    "focus": "decode encoding net nc pin parse",
+    "reviewer": "S02"
+  },
+  "E02": {
+    "lead": "S01",
+    "target": "src/reliability/ingest/pst.py",
+    "companion": "src/reliability/discovery/model.py",
+    "goal": "Найди потерю повторного контакта либо неверно принятую строку. Сохрани диагностику номера строки.",
+    "focus": "parse node connect pin net",
+    "reviewer": "S02"
+  },
+  "E03": {
+    "lead": "S01",
+    "target": "src/reliability/discovery/adapters.py",
+    "companion": "src/reliability/discovery/model.py",
+    "goal": "Раздели столбцы fitted и DNP, инверсию булевых значений и неоднозначный заголовок.",
+    "focus": "fitted dnp parse_bom header",
+    "reviewer": "S02"
+  },
+  "E04": {
+    "lead": "S01",
+    "target": "src/reliability/discovery/model.py",
+    "companion": "src/reliability/discovery/adapters.py",
+    "goal": "Проверь сохранность уже исправленных 72 комбинаций. Построй метаморфную проверку DNP, корпуса, перемычек и конфликтующих полей, не переписывай рабочее правило без дефекта.",
+    "focus": "build_model dnp fitted resistor",
+    "reviewer": "S02"
+  },
+  "E05": {
+    "lead": "S01",
+    "target": "src/reliability/discovery/model.py",
+    "companion": "src/reliability/discovery/roles.py",
+    "goal": "Проверь ложный ноль при 0402, 0R47, запятой и конфликте описания с Value. Не считай артикул номиналом.",
+    "focus": "nominal zero resistor classify",
+    "reviewer": "S02"
+  },
+  "E06": {
+    "lead": "S02",
+    "target": "src/reliability/discovery/control.py",
+    "companion": "src/reliability/discovery/model.py",
+    "goal": "Сопоставь EN_N, EN#, EN/ENABLE и явную полярность. Переименуй сигнал с сохранением функции. Найди ошибочное двойное инвертирование.",
+    "focus": "low polarity text driver",
+    "reviewer": "S03"
+  },
+  "E07": {
+    "lead": "S02",
+    "target": "src/reliability/discovery/control.py",
+    "companion": "src/reliability/discovery/loops.py",
+    "goal": "Внешний разрешённый драйвер, подтяжка, неопределённый SIGNAL, GPIO, GATE и конфликт источников. Воспроизведи J2.2 без привязки к RefDes. Проверь обрыв управляющего вывода.",
+    "focus": "scenario_controls driver_pins net_evidence dependency",
+    "reviewer": "S03"
+  },
+  "E08": {
+    "lead": "S02",
+    "target": "src/reliability/discovery/control.py",
+    "companion": "src/reliability/discovery/loops.py",
+    "goal": "Отдели обесточенный драйвер от неизвестного, петлю EN от внешней команды и отсутствие обратного пути. Сохрани ускорение control. Измерение вынеси в тест.",
+    "focus": "driver_power driver_output cycles reachability",
+    "reviewer": "S03"
+  },
+  "E09": {
+    "lead": "S02",
+    "target": "src/reliability/discovery/modes.py",
+    "companion": "src/reliability/discovery/control.py",
+    "goal": "Согласуй modes и loop_analysis по активным уровням, ручным режимам и возврату. Выведи минимальную пару, меняя одно условие. Дай способ расширить оракул до 139968 вариантов.",
+    "focus": "control external evaluate_mode scenario",
+    "reviewer": "S03"
+  },
+  "E10": {
+    "lead": "S03",
+    "target": "src/reliability/discovery/loops.py",
+    "companion": "src/reliability/discovery/modes.py",
+    "goal": "Канал B возвращается только через A. Покажи, как не подтвердить пару без явной внешней связи.",
+    "focus": "compatibility source_pairs return classify_load_loop",
+    "reviewer": "S04"
+  },
+  "E11": {
+    "lead": "S03",
+    "target": "src/reliability/discovery/loops.py",
+    "companion": "src/reliability/discovery/analysis.py",
+    "goal": "Проверь замыкание источников через общую землю и условную перемычку. Различай домен и физический контакт.",
+    "focus": "link_partition return_link domain source_connectivity",
+    "reviewer": "S04"
+  },
+  "E12": {
+    "lead": "S03",
+    "target": "src/reliability/discovery/analysis.py",
+    "companion": "src/reliability/discovery/loops.py",
+    "goal": "Проверь ограниченный перебор, повторное ребро и общие драйверы. При усечении избегай ложного точного количества.",
+    "focus": "disjoint metrics routes enumerate",
+    "reviewer": "S04"
+  },
+  "E13": {
+    "lead": "S03",
+    "target": "src/reliability/discovery/analysis.py",
+    "companion": "src/reliability/discovery/control.py",
+    "goal": "Проверь смену числа путей при общих элементах до и после обрыва. Учитывай нижние оценки.",
+    "focus": "reserve redundancy comparison comparison",
+    "reviewer": "S04"
+  },
+  "E14": {
+    "lead": "S03",
+    "target": "src/reliability/discovery/analysis.py",
+    "companion": "src/reliability/discovery/loops.py",
+    "goal": "Найди общую точку отказа при двух разных источниках и общем FB1. Сравни с раздельными FB1 и FB2.",
+    "focus": "shared reach propose_candidates disjoint",
+    "reviewer": "S04"
+  },
+  "E15": {
+    "lead": "S04",
+    "target": "src/reliability/discovery/roles.py",
+    "companion": "src/reliability/discovery/model.py",
+    "goal": "Проверь неоднозначные номера выводов, неподтверждённые перемычки, явную декларацию перемычки.",
+    "focus": "pin classify jumper role",
+    "reviewer": "S05"
+  },
+  "E16": {
+    "lead": "S04",
+    "target": "src/reliability/discovery/model.py",
+    "companion": "src/reliability/discovery/control.py",
+    "goal": "Раздели механический контакт, экран, NC, разъём, питание и полезную нагрузку. Не назначай роль по одному совпадению имени.",
+    "focus": "control output supply build_model load",
+    "reviewer": "S05"
+  },
+  "E17": {
+    "lead": "S04",
+    "target": "lab/rules/fmeca.py",
+    "companion": "src/reliability/discovery/analysis.py",
+    "goal": "Ограничь физические утверждения, когда модель подтверждает только потерю пути. Раздели локальный и конечный эффект.",
+    "focus": "effect boundary confirmed applicability",
+    "reviewer": "S05"
+  },
+  "E18": {
+    "lead": "S04",
+    "target": "lab/rules/fmeca.py",
+    "companion": "src/reliability/discovery/modes.py",
+    "goal": "Проверь минимальность сечений, пару взаимозависимых отказов, усечение и общий ресурс.",
+    "focus": "cut shared mode_experiments common",
+    "reviewer": "S05"
+  },
+  "E19": {
+    "lead": "S05",
+    "target": "src/reliability/discovery/bridge.py",
+    "companion": "src/reliability/discovery/pipeline.py",
+    "goal": "Пять из десяти добавок о токе, температуре, времени и испытаниях приняты. Предложи способ сохранить только верифицируемые поля с контрольным положительным ответом.",
+    "focus": "bind verify render_verified validate_answer",
+    "reviewer": "S06"
+  },
+  "E20": {
+    "lead": "S05",
+    "target": "src/reliability/discovery/bridge.py",
+    "companion": "src/reliability/mcp/__init__.py",
+    "goal": "Проверь проекцию, свободный текст и выдуманное свидетельство. Не подменяй исходный журнал гипотез.",
+    "focus": "unverified conclusion journal projection",
+    "reviewer": "S06"
+  },
+  "E21": {
+    "lead": "S05",
+    "target": "src/reliability/mcp/__init__.py",
+    "companion": "src/reliability/discovery/bridge.py",
+    "goal": "Проверь привязку фрагментов к запросу и run_id, Unicode, страницы и нижнюю границу длины.",
+    "focus": "fragment run_id cursor page",
+    "reviewer": "S06"
+  },
+  "E22": {
+    "lead": "S05",
+    "target": "pilot/mcp_trace.py",
+    "companion": "src/reliability/mcp/__init__.py",
+    "goal": "Отклоняй склейку несовместимых фрагментов, дубликат и неверный размер, сохрани правильный контроль.",
+    "focus": "fragment trace digest stdio",
+    "reviewer": "S06"
+  },
+  "E23": {
+    "lead": "S06",
+    "target": "src/reliability/discovery/pipeline.py",
+    "companion": "src/reliability/discovery/bridge.py",
+    "goal": "Подмена роли одного свидетельства или реального вывода должна быть обнаружена. Покажи минимальную мутацию.",
+    "focus": "verify evidence source hash",
+    "reviewer": "S07"
+  },
+  "E24": {
+    "lead": "S06",
+    "target": "src/reliability/discovery/pipeline.py",
+    "companion": "src/reliability/discovery/changes.py",
+    "goal": "Найди расхождение при пересчёте по оригиналу, изменённом источнике или ошибочном идентификаторе.",
+    "focus": "against run_id verify validate",
+    "reviewer": "S07"
+  },
+  "E25": {
+    "lead": "S06",
+    "target": "src/reliability/discovery/changes.py",
+    "companion": "src/reliability/discovery/pipeline.py",
+    "goal": "Проверь, как связать сценарии двух ревизий при смене идентификаторов и одинаковом обозначении разных контактов.",
+    "focus": "diff key map universe",
+    "reviewer": "S07"
+  },
+  "E26": {
+    "lead": "S06",
+    "target": "src/reliability/discovery/analysis.py",
+    "companion": "src/reliability/discovery/roles.py",
+    "goal": "Напиши исполняемый контрпример расхождения P03 по контакту, механизму, роли и нагрузке. Реализуй коррекцию только при доказанном дефекте. Ожидания и исторические входы неприкосновенны.",
+    "focus": "propose_candidates _apply_fault_to_load aggregate",
+    "reviewer": "S07"
+  },
+  "E27": {
+    "lead": "S07",
+    "target": "lab/diagrams.py",
+    "companion": "src/reliability/discovery/analysis.py",
+    "goal": "Отдели найденный минимальный разрез и визуальное предположение при неполном поиске.",
+    "focus": "cut reserve diagram context",
+    "reviewer": "S01"
+  },
+  "E28": {
+    "lead": "S07",
+    "target": "lab/diagrams.py",
+    "companion": "src/reliability/discovery/control.py",
+    "goal": "Не интерпретируй порядок сценария как измеренную временную задержку. Отрази остаточный путь и UNKNOWN.",
+    "focus": "timing sequence timing_label provenance",
+    "reviewer": "S01"
+  },
+  "E29": {
+    "lead": "S07",
+    "target": "lab/public_pst_audit.py",
+    "companion": "src/reliability/discovery/adapters.py",
+    "goal": "Отрази случай нулевого охвата, знаменатель для каждой метрики и потерю входных файлов.",
+    "focus": "audit_directory pin input",
+    "reviewer": "S01"
+  },
+  "E30": {
+    "lead": "S07",
+    "target": "lab/stress.py",
+    "companion": "src/reliability/discovery/analysis.py",
+    "goal": "Создай генератор различимых сквозных схем, устойчивый отпечаток, тест инвариантов и проверку отдельной схемы 10000+ позиций без подмены количеством сценариев. По умолчанию тест должен быть малым.",
+    "focus": "heterogeneous fingerprint dense measure",
+    "reviewer": "S01"
+  }
+}
