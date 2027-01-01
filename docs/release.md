@@ -43,7 +43,7 @@ py="$PWD/.venv/bin/python"
 "$py" -I -B -X utf8 tools/verify_wheel.py --sandbox
 ```
 
-Для полностью автономной **разработки** заранее выполните на подключённой машине той же архитектуры, ОС и версии Python команду `python -m pip download --only-binary=:all: -r requirements-dev.lock --dest dev-wheels`. Сверьте целостность и происхождение пакетов, перенесите закрытый каталог и используйте `--no-index --find-links dev-wheels` для установки и скачивания в `dist/wheelhouse`. Для установки уже собранного wheel достаточно зависимостей времени исполнения. Готовая локальная поставка с `requirements-sandbox.lock` описана в [README](../README.md).
+Для полностью автономной **разработки** заранее выполните на подключённой машине той же архитектуры, ОС и версии Python команду `python -m pip download --only-binary=:all: -r requirements-dev.lock --dest dev-wheels`. Сверьте целостность и происхождение пакетов, перенесите закрытый каталог и используйте `--no-index --find-links dev-wheels` для установки и скачивания в `dist/wheelhouse`. Для установки уже собранного wheel достаточно зависимостей времени исполнения. Готовая локальная поставка с `requirements-sandbox.lock` описана в [README](../README.ru.md).
 
 ### Что проверяет сборка
 

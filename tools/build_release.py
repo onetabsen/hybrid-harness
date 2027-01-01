@@ -100,6 +100,7 @@ def normalize(source, target):
                 "docs", "tests", "tools", ".github", ".codex", "src", "templates", "examples", "schemas",
             } and not (len(parts) == 2 and parts[1] in {
                 "AGENTS.md", "BRIDGE_RU.md", "CHANGELOG.md", "DEMO.html", "HYBRID_HARNESS_PROMPT.md",
+                "README.ru.md", "CONTRIBUTING.md",
                 "README.md", "SECURITY.md", "THIRD_PARTY.md", "MANIFEST.in", ".gitignore", ".gitattributes", ".env.example",
                 "PKG-INFO", "setup.cfg", "pyproject.toml", "bridge.py", "relay_provider.py", "win_key.py",
                 "check_bridge.py", "monitor.tpl", "requirements.lock", "requirements-sandbox.lock",
