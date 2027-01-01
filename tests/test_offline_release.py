@@ -19,7 +19,7 @@ def release(tmp_path):
     tools = tmp_path / "tools"
     tools.mkdir()
     (tools / "README_OFFLINE_RU.md.in").write_bytes(b"version @VERSION@ wheel @WHEEL_SHA256@")
-    for path in ("requirements.lock", "requirements-sandbox.lock", "THIRD_PARTY.md",
+    for path in ("requirements.lock", "requirements-sandbox.lock", "THIRD_PARTY.md", "LICENSE",
                  "tools/check_upgrade.py", "tools/verify_wheel.py"):
         (tmp_path / path).write_bytes(b"fixture\r\n")
     house = builder.DIST / "wheelhouse"
@@ -45,8 +45,9 @@ def test_offline_zip_is_repeatable_and_does_not_glob_the_project(release):
     path = dist / (release.PREFIX + "-offline-x64.zip")
     original = path.read_bytes()
     with zipfile.ZipFile(path) as archive:
-        assert len(archive.namelist()) == 27
+        assert len(archive.namelist()) == 28
         assert not any(name.endswith((".env", "MONITOR.html", "old-version.whl")) for name in archive.namelist())
+        assert archive.read("LICENSE") == b"fixture\n"
         assert archive.read("requirements.lock") == b"fixture\n"
         assert archive.read("dist/SHA256SUMS") == (dist / "SHA256SUMS").read_bytes()
         readme = archive.read("README_OFFLINE_RU.md").decode()

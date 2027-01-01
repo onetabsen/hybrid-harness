@@ -1,6 +1,6 @@
 # Hybrid Harness
 
-[По-русски](README.ru.md) · [First run](docs/en/first-run.md) · [Codex and MCP](docs/en/codex.md) · [Operations](docs/en/operations.md) · [Contributing](CONTRIBUTING.md)
+[По-русски](README.ru.md) · [First run](docs/en/first-run.md) · [Codex and MCP](docs/en/codex.md) · [Operations](docs/en/operations.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 Hybrid Harness is a local task dispatcher for Git projects. Give each task a file list, dependencies and an acceptance check. Workers propose changes in parallel. You can inspect the evidence, ask for a revision and export a single patch **without changing the original checkout**.
 

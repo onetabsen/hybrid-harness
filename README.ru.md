@@ -1,6 +1,6 @@
 # Hybrid Harness 0.1.3
 
-[English](README.md) · [Руководство для участников](CONTRIBUTING.md)
+[English](README.md) · [Руководство для участников](CONTRIBUTING.md) · [Лицензия MIT](LICENSE)
 
 Для установки без сети скачайте [офлайн-комплект 0.1.3 для x64](https://github.com/onetabsen/hybrid-harness/releases/tag/v0.1.3) и сверьте SHA-256 с `SHA256SUMS` релиза. Распакуйте ZIP в новую папку и откройте `README_OFFLINE_RU.md`. Внутри есть зависимости для Windows x64 и Linux x86_64 с glibc. Перед обновлением сохраните [копию данных и прежний пакет](docs/release.md#миграция-и-возврат).
 

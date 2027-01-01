@@ -60,7 +60,7 @@ def verify_wheel(path):
                 "hybrid_harness/resources/templates/agents/hybrid_reviewer.toml",
                 "hybrid_harness/resources/templates/owner.example.toml",
                 "hybrid_harness/resources/examples/discount.json", "hybrid_harness/monitor/monitor.tpl",
-                f"{PREFIX}.dist-info/entry_points.txt"}
+                f"{PREFIX}.dist-info/licenses/LICENSE", f"{PREFIX}.dist-info/entry_points.txt"}
     with zipfile.ZipFile(path) as wheel:
         if wheel.testzip() is not None or not required.issubset(wheel.namelist()):
             raise SystemExit("Broken wheel or missing package resources")
@@ -100,7 +100,7 @@ def normalize(source, target):
                 "docs", "tests", "tools", ".github", ".codex", "src", "templates", "examples", "schemas",
             } and not (len(parts) == 2 and parts[1] in {
                 "AGENTS.md", "BRIDGE_RU.md", "CHANGELOG.md", "DEMO.html", "HYBRID_HARNESS_PROMPT.md",
-                "README.ru.md", "CONTRIBUTING.md",
+                "README.ru.md", "CONTRIBUTING.md", "LICENSE",
                 "README.md", "SECURITY.md", "THIRD_PARTY.md", "MANIFEST.in", ".gitignore", ".gitattributes", ".env.example",
                 "PKG-INFO", "setup.cfg", "pyproject.toml", "bridge.py", "relay_provider.py", "win_key.py",
                 "check_bridge.py", "monitor.tpl", "requirements.lock", "requirements-sandbox.lock",
@@ -115,7 +115,7 @@ def normalize(source, target):
             clean.mode = 0o755 if member.isdir() else 0o644
             outgoing.addfile(clean, io.BytesIO(data) if data else None)
     if not {f"{PREFIX}/{name}".casefold() for name in (
-        "README.md", "pyproject.toml", "requirements-dev.lock", "tools/verify_wheel.py",
+        "LICENSE", "README.md", "pyproject.toml", "requirements-dev.lock", "tools/verify_wheel.py",
         "tests/conftest.py", ".github/workflows/ci.yml", "src/hybrid_harness/dispatch.py",
     )} <= names:
         raise SystemExit("Missing sdist files")
@@ -154,7 +154,7 @@ def offline_members(artifacts):
         raise SystemExit("Unexpected or changed files in the release manifest")
     members = {p.relative_to(ROOT).as_posix(): p for p in verified}
     for name in (
-        "THIRD_PARTY.md", "requirements.lock", "requirements-sandbox.lock",
+        "LICENSE", "THIRD_PARTY.md", "requirements.lock", "requirements-sandbox.lock",
         "tools/check_upgrade.py", "tools/verify_wheel.py",
     ):
         path = ROOT / name

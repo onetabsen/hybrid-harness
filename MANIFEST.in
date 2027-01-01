@@ -1,4 +1,4 @@
-include README.md README.ru.md CONTRIBUTING.md pyproject.toml AGENTS.md BRIDGE_RU.md HYBRID_HARNESS_PROMPT.md
+include LICENSE README.md README.ru.md CONTRIBUTING.md pyproject.toml AGENTS.md BRIDGE_RU.md HYBRID_HARNESS_PROMPT.md
 include CHANGELOG.md SECURITY.md THIRD_PARTY.md .gitignore .gitattributes .env.example
 include requirements.lock requirements-sandbox.lock requirements-dev.lock
 include bridge.py relay_provider.py monitor.tpl check_bridge.py win_key.py DEMO.html
